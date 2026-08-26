@@ -29,6 +29,7 @@ export function RideScreen({
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [watching, setWatching] = useState(false)
   const [now, setNow] = useState(() => new Date())
+  const [fakeGps, setFakeGps] = useState(false)
 
   const track = useMemo(() => withAlong(variant.points), [variant.points])
 
@@ -56,7 +57,26 @@ export function RideScreen({
   }, [])
 
   useEffect(() => {
-    if (!watching || !navigator.geolocation) return
+    const apply = (lat: number, lon: number) => {
+      localStorage.setItem('fakeGps', `${lat},${lon}`)
+      setFakeGps(true)
+      setGps({ lat, lon })
+      setGpsError(null)
+      setWatching(true)
+    }
+    window.fakeGps = apply
+    const stored = localStorage.getItem('fakeGps')
+    if (stored) {
+      const [lat, lon] = stored.split(',').map(Number)
+      if (Number.isFinite(lat) && Number.isFinite(lon)) apply(lat, lon)
+    }
+    return () => {
+      delete window.fakeGps
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!watching || fakeGps || !navigator.geolocation) return
     const id = navigator.geolocation.watchPosition(
       (pos) => {
         setGps({ lat: pos.coords.latitude, lon: pos.coords.longitude })
@@ -66,11 +86,13 @@ export function RideScreen({
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
     )
     return () => navigator.geolocation.clearWatch(id)
-  }, [watching])
+  }, [watching, fakeGps])
 
   function toggleGps() {
     if (watching) {
       setWatching(false)
+      setFakeGps(false)
+      localStorage.removeItem('fakeGps')
       return
     }
     if (!navigator.geolocation) {
@@ -113,6 +135,7 @@ export function RideScreen({
       {gpsError && <p className="text-lg font-bold text-red-800 m-0">{gpsError}</p>}
       {along && (
         <p className="text-xl font-black m-0">
+          {fakeGps ? 'FAKE GPS · ' : ''}
           {along.distM > GPS_ON_TRACK_M
             ? `GPS is ${formatKm(along.distM / 1000)} off this track — using nearest point`
             : `You are at ${formatKm(along.alongKm)} of ${formatKm(variant.distanceKm)}`}
