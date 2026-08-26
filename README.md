@@ -39,11 +39,30 @@ Each grocery card shows how far it is (along the route + the peel-off). OSM `ope
 
 ### Install on the phone
 
-**Android (Chrome):** menu → Install app / Add to Home screen.
+The app must be opened over **https** (PWA + GPS). Then:
 
-**iPhone (Safari):** Share → Add to Home Screen. Open it from the icon so it runs standalone.
+**Android (Chrome):** menu → **Install app** / Add to Home screen. Open it from the icon.
 
-Use this over https (or localhost while developing). Fetch OSM data before you lose signal.
+**iPhone (Safari only):** Share → **Add to Home Screen**. Open it from the icon (not from a Safari tab) so GPS and offline cache work.
+
+Then, still on wifi:
+
+1. Upload your stage GPX files.
+2. Open each variant and tap **FETCH WATER + GROCERY**.
+3. Open the map once so tiles cache.
+4. Tap **RIDE** → **START GPS** and allow location.
+
+After that it keeps working with no signal. Stops live on the phone.
+
+### Deploy to Vercel (lasting public URL)
+
+```bash
+npm install
+npx vercel login
+npx vercel --prod
+```
+
+Vercel detects Vite. Production URL is `https://….vercel.app`. Open that on the phone and install as above.
 
 ## Run locally
 
