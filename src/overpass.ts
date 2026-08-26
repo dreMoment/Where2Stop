@@ -9,6 +9,7 @@ import {
 import type { Stop, StopType, TrackPoint } from './types'
 
 const OVERPASS_ENDPOINTS = [
+  'https://overpass.osm.ch/api/interpreter',
   'https://overpass-api.de/api/interpreter',
   'https://lz4.overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -229,7 +230,7 @@ export async function fetchStopsAlongTrack(
   try {
     return await fetchViaOverpass(track, onProgress)
   } catch (overpassErr) {
-    if (trackDistanceKm(points) > 25) {
+    if (trackDistanceKm(points) > 80) {
       throw overpassErr instanceof Error
         ? overpassErr
         : new Error('OpenStreetMap Overpass is busy. Retry when you have signal.')
