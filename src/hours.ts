@@ -77,8 +77,14 @@ function parseRule(rule: string): { days: Set<number>; off: boolean; ranges: [nu
   if (!text || /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|week|year|\d{4})/i.test(text)) {
     return null
   }
-  text = text.replace(/\bPH\b/gi, '').replace(/\bSH\b/gi, '').replace(/\s+/g, ' ').trim()
-  if (!text) return null
+  text = text
+    .replace(/\b(PH|SH)\b/gi, '')
+    .replace(/,\s*,/g, ',')
+    .replace(/(Mo|Tu|We|Th|Fr|Sa|Su)\s*,\s*(?=\d)/gi, '$1 ')
+    .replace(/^[\s,]+|[\s,]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!text || /^off$/i.test(text)) return null
 
   const dayMatch = text.match(
     /^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:\s*,\s*(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)\s+(.*)$/i,
