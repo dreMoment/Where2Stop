@@ -144,13 +144,13 @@ export default function App() {
           ['stage1-via-north.gpx', 'variant'],
           ['stage1-mandatory.gpx', 'segment'],
         ].map(async ([name, kind]) => {
-          const res = await fetch(`/sample/${name}`)
+          const res = await fetch(`/sample/${name}`, { cache: 'no-store' })
           if (!res.ok) throw new Error(`Missing sample ${name}`)
           const blob = await res.blob()
           return { kind, file: new File([blob], name, { type: 'application/gpx+xml' }) }
         }),
       )
-      const stopsRes = await fetch('/sample/stage1-via-river-stops.json')
+      const stopsRes = await fetch('/sample/stage1-via-river-stops.json', { cache: 'no-store' })
       if (!stopsRes.ok) throw new Error('Missing sample stops')
       const sampleStops = ((await stopsRes.json()) as Stop[]).map((s) => ({
         ...s,
