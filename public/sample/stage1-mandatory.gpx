@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="race-stops" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Mandatory Louvre stretch</name>
+    <trkseg>
+      <trkpt lat="48.859491" lon="2.343382"></trkpt>
+      <trkpt lat="48.859618" lon="2.342836"></trkpt>
+      <trkpt lat="48.859745" lon="2.342291"></trkpt>
+      <trkpt lat="48.859873" lon="2.341745"></trkpt>
+      <trkpt lat="48.860000" lon="2.341200"></trkpt>
+      <trkpt lat="48.860164" lon="2.340691"></trkpt>
+      <trkpt lat="48.860327" lon="2.340182"></trkpt>
+      <trkpt lat="48.860491" lon="2.339673"></trkpt>
+      <trkpt lat="48.860655" lon="2.339164"></trkpt>
+      <trkpt lat="48.860818" lon="2.338655"></trkpt>
+      <trkpt lat="48.860982" lon="2.338145"></trkpt>
+      <trkpt lat="48.861145" lon="2.337636"></trkpt>
+      <trkpt lat="48.861309" lon="2.337127"></trkpt>
+      <trkpt lat="48.861473" lon="2.336618"></trkpt>
+      <trkpt lat="48.861636" lon="2.336109"></trkpt>
+      <trkpt lat="48.861800" lon="2.335600"></trkpt>
+      <trkpt lat="48.862022" lon="2.335111"></trkpt>
+      <trkpt lat="48.862244" lon="2.334622"></trkpt>
+      <trkpt lat="48.862467" lon="2.334133"></trkpt>
+      <trkpt lat="48.862689" lon="2.333644"></trkpt>
+      <trkpt lat="48.862911" lon="2.333156"></trkpt>
+      <trkpt lat="48.863133" lon="2.332667"></trkpt>
+      <trkpt lat="48.863356" lon="2.332178"></trkpt>
+      <trkpt lat="48.863578" lon="2.331689"></trkpt>
+      <trkpt lat="48.863800" lon="2.331200"></trkpt>
+      <trkpt lat="48.863964" lon="2.330673"></trkpt>
+      <trkpt lat="48.864127" lon="2.330145"></trkpt>
+      <trkpt lat="48.864291" lon="2.329618"></trkpt>
+      <trkpt lat="48.864455" lon="2.329091"></trkpt>
+      <trkpt lat="48.864618" lon="2.328564"></trkpt>
+      <trkpt lat="48.864782" lon="2.328036"></trkpt>
+      <trkpt lat="48.864945" lon="2.327509"></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
