@@ -9,7 +9,7 @@ Offline phone app for a self-supported ultra. Upload GPX files for each of 4 sta
 3. Open the map once on wifi so map tiles get cached for the bits you look at.
 4. Install the app on the phone (Add to Home Screen).
 5. During the race, if a mandatory segment GPX arrives, upload it on that stage. Variants that cover it show **MATCH**. Set the matching one active.
-6. Tap **RIDE**. Start GPS. Next water and next grocery stay on screen as huge cards. The upcoming list works with no network.
+6. Tap **RIDE**. Start GPS. Next water is the next fountain **ahead**. Next groceries show distance ahead (plus any shop in the last 3 km). Closed shops are grey.
 
 ## What you can upload
 
@@ -26,9 +26,9 @@ Stops come from **OpenStreetMap**. The app tries the Overpass API first, then fa
 Water: `drinking_water`, `water_point`, `water_tap`, drinking fountains.
 Grocery: supermarket, convenience, greengrocer, grocery, general store, bakery, butcher.
 
-A stop is kept only if it sits close to the track (about 450 m for water, 900 m for grocery). Distance along the GPX is stored with each stop.
+A stop is kept if it is within **3 km of the route** (you can detour that far). Ride mode only looks **ahead** on the GPX. Groceries you already passed in the **last 3 km** still count in case you want to turn back.
 
-Fetch while you have signal. After that the list is local.
+Each grocery card shows how far it is (along the route + the peel-off). OSM `opening_hours` are shown; shops that are closed right now are greyed out. Fountains with no hours stay active.
 
 ## Offline PWA
 

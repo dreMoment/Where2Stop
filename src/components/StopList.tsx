@@ -1,20 +1,21 @@
 import type { Stop, StopType } from '../types'
 import { formatKm } from '../geo'
+import { openingState } from '../hours'
+import { formatReach, visibleStops } from '../reach'
 
 export function StopList({
   stops,
   filter,
   fromKm,
+  now,
 }: {
   stops: Stop[]
   filter: 'all' | StopType
   fromKm?: number
+  now?: Date
 }) {
-  const list = stops.filter((s) => {
-    if (filter !== 'all' && s.type !== filter) return false
-    if (fromKm != null && s.alongKm + 0.05 < fromKm) return false
-    return true
-  })
+  const list = visibleStops(stops, filter, fromKm)
+  const clock = now ?? new Date()
 
   if (list.length === 0) {
     return (
@@ -27,20 +28,53 @@ export function StopList({
   return (
     <ul className="flex flex-col gap-3">
       {list.map((stop) => (
-        <li
-          key={stop.osmId}
-          className={`border-4 border-black px-3 py-3 ${
-            stop.type === 'water' ? 'bg-[#dbeafe]' : 'bg-[#dcfce7]'
-          }`}
-        >
-          <div className="text-2xl font-black leading-tight">{stop.name}</div>
-          <div className="text-lg font-bold mt-1">
-            {stop.type === 'water' ? 'WATER' : 'GROCERY'} · {formatKm(stop.alongKm)} along
-            {fromKm != null ? ` · ${formatKm(Math.max(0, stop.alongKm - fromKm))} ahead` : ''}
-          </div>
-          <div className="text-base font-semibold">{stop.distFromRouteM} m off route</div>
+        <li key={stop.osmId}>
+          <StopCard stop={stop} fromKm={fromKm} now={clock} />
         </li>
       ))}
     </ul>
+  )
+}
+
+export function StopCard({
+  stop,
+  fromKm,
+  now,
+  huge = false,
+}: {
+  stop: Stop
+  fromKm?: number
+  now?: Date
+  huge?: boolean
+}) {
+  const hours = openingState(stop.openingHours, now)
+  const closed = hours.status === 'closed'
+  const reach = fromKm != null ? formatReach(stop, fromKm) : null
+  const palette = closed
+    ? 'bg-gray-300 text-gray-600 border-gray-500'
+    : stop.type === 'water'
+      ? 'bg-[#dbeafe] text-black border-black'
+      : 'bg-[#dcfce7] text-black border-black'
+
+  return (
+    <div className={`border-4 px-3 py-3 ${palette}`}>
+      {reach && (
+        <div className={huge ? 'text-5xl font-black leading-none' : 'text-3xl font-black leading-none'}>
+          {reach.main}
+        </div>
+      )}
+      <div className={`${huge ? 'text-2xl' : 'text-2xl'} font-black leading-tight ${reach ? 'mt-2' : ''}`}>
+        {stop.name}
+      </div>
+      <div className="text-lg font-bold mt-1">
+        {stop.type === 'water' ? 'WATER' : 'GROCERY'}
+        {reach ? ` · ${reach.detail}` : ` · ${formatKm(stop.alongKm)} along · ${stop.distFromRouteM} m off`}
+        {closed ? ' · CLOSED' : ''}
+      </div>
+      <div className="text-lg font-black mt-1">{hours.label}</div>
+      {hours.raw && hours.status !== 'unknown' && (
+        <div className="text-base font-semibold break-words">{hours.raw}</div>
+      )}
+    </div>
   )
 }

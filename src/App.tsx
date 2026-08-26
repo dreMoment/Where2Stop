@@ -152,7 +152,10 @@ export default function App() {
       )
       const stopsRes = await fetch('/sample/stage1-via-river-stops.json')
       if (!stopsRes.ok) throw new Error('Missing sample stops')
-      const sampleStops = (await stopsRes.json()) as Stop[]
+      const sampleStops = ((await stopsRes.json()) as Stop[]).map((s) => ({
+        ...s,
+        openingHours: s.openingHours ?? null,
+      }))
       const stageId = 'stage-1'
       await addGpxToStage(
         stageId,

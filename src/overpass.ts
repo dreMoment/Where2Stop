@@ -14,8 +14,8 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass.kumi.systems/api/interpreter',
 ]
 
-const WATER_MAX_M = 300
-const GROCERY_MAX_M = 500
+const WATER_MAX_M = 3000
+const GROCERY_MAX_M = 3000
 
 type OsmEl = {
   type: string
@@ -105,6 +105,7 @@ function toStops(track: ReturnType<typeof withAlong>, elements: OsmEl[]): Stop[]
       lon,
       alongKm: snap.alongKm,
       distFromRouteM: Math.round(snap.distM),
+      openingHours: el.tags?.opening_hours?.trim() || null,
     })
   }
   stops.sort((a, b) => a.alongKm - b.alongKm)
@@ -144,7 +145,7 @@ async function fetchViaOverpass(
   track: ReturnType<typeof withAlong>,
   onProgress?: (done: number, total: number) => void,
 ): Promise<Stop[]> {
-  const boxes = chunkBboxes(track, 22, 800)
+  const boxes = chunkBboxes(track, 22, 3200)
   const elements: OsmEl[] = []
   for (let i = 0; i < boxes.length; i++) {
     onProgress?.(i, boxes.length)
@@ -169,7 +170,7 @@ async function fetchViaOsmMap(
   track: ReturnType<typeof withAlong>,
   onProgress?: (done: number, total: number) => void,
 ): Promise<Stop[]> {
-  const boxes = chunkBboxes(track, 1.2, 250)
+  const boxes = chunkBboxes(track, 1.2, 3000)
   const elements: OsmEl[] = []
   for (let i = 0; i < boxes.length; i++) {
     onProgress?.(i, boxes.length)

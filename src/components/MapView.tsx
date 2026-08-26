@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { openingState } from '../hours'
 import type { MandatorySegment, Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -9,9 +10,10 @@ type Props = {
   segments?: MandatorySegment[]
   user?: { lat: number; lon: number } | null
   className?: string
+  now?: Date
 }
 
-export function MapView({ points, stops, segments = [], user, className }: Props) {
+export function MapView({ points, stops, segments = [], user, className, now }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
@@ -66,16 +68,18 @@ export function MapView({ points, stops, segments = [], user, className }: Props
     }
 
     for (const stop of stops) {
-      const color = stop.type === 'water' ? '#1d4ed8' : '#15803d'
+      const hours = openingState(stop.openingHours, now)
+      const closed = hours.status === 'closed'
+      const color = closed ? '#9ca3af' : stop.type === 'water' ? '#1d4ed8' : '#15803d'
       const marker = L.circleMarker([stop.lat, stop.lon], {
         radius: 8,
         color: '#111',
         weight: 2,
         fillColor: color,
-        fillOpacity: 1,
+        fillOpacity: closed ? 0.55 : 1,
       })
       marker.bindPopup(
-        `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km`,
+        `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along<br/>${escapeHtml(hours.label)}`,
       )
       marker.addTo(group)
       bounds.extend([stop.lat, stop.lon])
@@ -100,7 +104,7 @@ export function MapView({ points, stops, segments = [], user, className }: Props
       map.setView([48.86, 2.34], 12)
     }
     setTimeout(() => map.invalidateSize(), 50)
-  }, [points, stops, segments, user])
+  }, [points, stops, segments, user, now])
 
   return <div ref={wrapRef} className={className ?? 'h-64 w-full border-4 border-black'} />
 }

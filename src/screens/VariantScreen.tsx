@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopList } from '../components/StopList'
@@ -26,8 +26,14 @@ export function VariantScreen({
 }) {
   const [filter, setFilter] = useState<'all' | StopType>('all')
   const [showMap, setShowMap] = useState(true)
+  const [now, setNow] = useState(() => new Date())
   const water = variant.stops.filter((s) => s.type === 'water').length
   const grocery = variant.stops.filter((s) => s.type === 'grocery').length
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30000)
+    return () => window.clearInterval(id)
+  }, [])
 
   return (
     <div className="flex flex-col gap-3 p-3 pb-10">
@@ -62,7 +68,7 @@ export function VariantScreen({
         {showMap ? 'HIDE MAP' : 'SHOW MAP'}
       </BigButton>
       {showMap && (
-        <MapView points={variant.points} stops={variant.stops} segments={stage.segments} />
+        <MapView points={variant.points} stops={variant.stops} segments={stage.segments} now={now} />
       )}
 
       <div className="grid grid-cols-3 gap-2">
@@ -82,7 +88,7 @@ export function VariantScreen({
           No stops yet. Fetch while you have signal. Results stay on this phone.
         </p>
       )}
-      <StopList stops={variant.stops} filter={filter} />
+      <StopList stops={variant.stops} filter={filter} now={now} />
     </div>
   )
 }

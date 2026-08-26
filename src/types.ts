@@ -14,6 +14,7 @@ export type Stop = {
   lon: number
   alongKm: number
   distFromRouteM: number
+  openingHours?: string | null
 }
 
 export type Variant = {

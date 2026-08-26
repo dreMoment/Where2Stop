@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { MapView } from '../components/MapView'
-import { StopList } from '../components/StopList'
+import { StopCard, StopList } from '../components/StopList'
 import { formatKm, nearestOnTrack, withAlong } from '../geo'
+import { openingState } from '../hours'
+import {
+  GPS_ON_TRACK_M,
+  groceriesInWindow,
+  isBehind,
+  nextAhead,
+} from '../reach'
 import type { Stage, Stop, StopType, Variant } from '../types'
 
 export function RideScreen({
@@ -21,6 +28,7 @@ export function RideScreen({
   const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null)
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [watching, setWatching] = useState(false)
+  const [now, setNow] = useState(() => new Date())
 
   const track = useMemo(() => withAlong(variant.points), [variant.points])
 
@@ -29,9 +37,23 @@ export function RideScreen({
     return nearestOnTrack(track, gps.lat, gps.lon)
   }, [gps, track])
 
-  const fromKm = along && along.distM < 2000 ? along.alongKm : undefined
-  const nextWater = nextStop(variant.stops, 'water', fromKm ?? -1)
-  const nextGrocery = nextStop(variant.stops, 'grocery', fromKm ?? -1)
+  const fromKm = along ? along.alongKm : 0
+  const nextWater = nextAhead(variant.stops, 'water', fromKm)
+  const groceries = groceriesInWindow(variant.stops, fromKm)
+  const nextOpenGrocery =
+    groceries.find((s) => !isBehind(s, fromKm) && openingState(s.openingHours, now).status !== 'closed') ??
+    groceries.find((s) => openingState(s.openingHours, now).status !== 'closed')
+  const groceryCards = uniqueStops([
+    groceries.find((s) => isBehind(s, fromKm)),
+    groceries.find((s) => !isBehind(s, fromKm)),
+    nextOpenGrocery,
+    ...groceries.filter((s) => !isBehind(s, fromKm)).slice(1, 3),
+  ]).slice(0, 4)
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30000)
+    return () => window.clearInterval(id)
+  }, [])
 
   useEffect(() => {
     if (!watching || !navigator.geolocation) return
@@ -64,6 +86,9 @@ export function RideScreen({
       <BigButton onClick={onBack}>← {stage.name.toUpperCase()}</BigButton>
       <h1 className="text-3xl font-black m-0 leading-none">RIDE</h1>
       <p className="text-lg font-black m-0">{variant.name}</p>
+      <p className="text-base font-semibold m-0">
+        Ahead on the route only. Groceries from the last 3 km still count. Detour up to 3 km.
+      </p>
 
       {stage.variants.length > 1 && (
         <label className="flex flex-col gap-1 text-lg font-bold">
@@ -88,14 +113,33 @@ export function RideScreen({
       {gpsError && <p className="text-lg font-bold text-red-800 m-0">{gpsError}</p>}
       {along && (
         <p className="text-xl font-black m-0">
-          {along.distM > 2000
-            ? `GPS is ${formatKm(along.distM / 1000)} off this track`
+          {along.distM > GPS_ON_TRACK_M
+            ? `GPS is ${formatKm(along.distM / 1000)} off this track — using nearest point`
             : `You are at ${formatKm(along.alongKm)} of ${formatKm(variant.distanceKm)}`}
         </p>
       )}
+      {!watching && (
+        <p className="text-lg font-bold m-0">GPS off — distances are from the stage start.</p>
+      )}
 
-      <NextCard kind="WATER" stop={nextWater} fromKm={fromKm ?? 0} tone="water" />
-      <NextCard kind="GROCERY" stop={nextGrocery} fromKm={fromKm ?? 0} tone="grocery" />
+      <h2 className="text-2xl font-black m-0 mt-2">Next water ahead</h2>
+      {nextWater ? (
+        <StopCard stop={nextWater} fromKm={fromKm} now={now} huge />
+      ) : (
+        <div className="border-4 border-black bg-[#1d4ed8] text-white p-4">
+          <div className="text-3xl font-black">None ahead</div>
+        </div>
+      )}
+
+      <h2 className="text-2xl font-black m-0 mt-2">Next grocery stores</h2>
+      {groceryCards.length === 0 && (
+        <div className="border-4 border-black bg-[#15803d] text-white p-4">
+          <div className="text-3xl font-black">None ahead or in last 3 km</div>
+        </div>
+      )}
+      {groceryCards.map((stop) => (
+        <StopCard key={stop.osmId} stop={stop} fromKm={fromKm} now={now} huge />
+      ))}
 
       <BigButton onClick={() => setShowMap((v) => !v)}>
         {showMap ? 'HIDE MAP' : 'SHOW MAP'}
@@ -107,6 +151,7 @@ export function RideScreen({
           stops={variant.stops}
           segments={stage.segments}
           user={gps}
+          now={now}
         />
       )}
 
@@ -122,42 +167,18 @@ export function RideScreen({
         </BigButton>
       </div>
       <h2 className="text-2xl font-black m-0">Upcoming</h2>
-      <StopList stops={variant.stops} filter={filter} fromKm={fromKm} />
+      <StopList stops={variant.stops} filter={filter} fromKm={fromKm} now={now} />
     </div>
   )
 }
 
-function nextStop(stops: Stop[], type: StopType, fromKm: number): Stop | undefined {
-  return stops.find((s) => s.type === type && s.alongKm + 0.05 >= fromKm)
-}
-
-function NextCard({
-  kind,
-  stop,
-  fromKm,
-  tone,
-}: {
-  kind: string
-  stop: Stop | undefined
-  fromKm: number
-  tone: 'water' | 'grocery'
-}) {
-  const bg = tone === 'water' ? 'bg-[#1d4ed8] text-white' : 'bg-[#15803d] text-white'
-  if (!stop) {
-    return (
-      <div className={`border-4 border-black p-4 ${bg}`}>
-        <div className="text-xl font-black">NEXT {kind}</div>
-        <div className="text-3xl font-black mt-1">None ahead</div>
-      </div>
-    )
+function uniqueStops(stops: Array<Stop | undefined>): Stop[] {
+  const out: Stop[] = []
+  const seen = new Set<string>()
+  for (const s of stops) {
+    if (!s || seen.has(s.osmId)) continue
+    seen.add(s.osmId)
+    out.push(s)
   }
-  const ahead = Math.max(0, stop.alongKm - fromKm)
-  return (
-    <div className={`border-4 border-black p-4 ${bg}`}>
-      <div className="text-xl font-black">NEXT {kind}</div>
-      <div className="text-4xl font-black leading-none mt-1">{formatKm(ahead)}</div>
-      <div className="text-2xl font-black mt-2">{stop.name}</div>
-      <div className="text-lg font-bold">{formatKm(stop.alongKm)} along · {stop.distFromRouteM} m off</div>
-    </div>
-  )
+  return out
 }
