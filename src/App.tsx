@@ -7,7 +7,7 @@ import { HomeScreen } from './screens/HomeScreen'
 import { RideScreen } from './screens/RideScreen'
 import { StageScreen } from './screens/StageScreen'
 import { VariantScreen } from './screens/VariantScreen'
-import type { Race, Screen, Stage, Variant } from './types'
+import type { Race, Screen, Stage, Stop, Variant } from './types'
 
 export default function App() {
   const [race, setRace] = useState<Race | null>(null)
@@ -150,6 +150,9 @@ export default function App() {
           return { kind, file: new File([blob], name, { type: 'application/gpx+xml' }) }
         }),
       )
+      const stopsRes = await fetch('/sample/stage1-via-river-stops.json')
+      if (!stopsRes.ok) throw new Error('Missing sample stops')
+      const sampleStops = (await stopsRes.json()) as Stop[]
       const stageId = 'stage-1'
       await addGpxToStage(
         stageId,
@@ -161,6 +164,19 @@ export default function App() {
         files.filter((f) => f.kind === 'segment').map((f) => f.file),
         'segment',
       )
+      const river = raceRef.current?.stages
+        .find((s) => s.id === stageId)
+        ?.variants.find((v) => v.filename.includes('via-river'))
+      if (river) {
+        await patchStage(stageId, (s) => ({
+          ...s,
+          variants: s.variants.map((v) =>
+            v.id === river.id
+              ? { ...v, stops: sampleStops, fetchedAt: Date.now(), fetchError: null }
+              : v,
+          ),
+        }))
+      }
       setScreen({ name: 'stage', stageId })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sample load failed')

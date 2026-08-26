@@ -2,19 +2,24 @@ import {
   chunkBboxes,
   downsample,
   nearestOnTrack,
+  trackDistanceKm,
   withAlong,
   type BBox,
 } from './geo'
 import type { Stop, StopType, TrackPoint } from './types'
 
-const ENDPOINTS = [
+const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ]
 
+const WATER_MAX_M = 300
+const GROCERY_MAX_M = 500
+
 type OsmEl = {
   type: string
-  id: number
+  id: number | string
   lat?: number
   lon?: number
   center?: { lat: number; lon: number }
@@ -77,62 +82,20 @@ function stopName(tags: Record<string, string> | undefined, type: StopType): str
   return 'Grocery'
 }
 
-async function postOverpass(query: string): Promise<OsmEl[]> {
-  let lastError: Error | null = null
-  for (const url of ENDPOINTS) {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-        body: `data=${encodeURIComponent(query)}`,
-      })
-      if (res.status === 429 || res.status === 504) {
-        lastError = new Error(`Overpass busy (${res.status})`)
-        continue
-      }
-      if (!res.ok) {
-        lastError = new Error(`Overpass HTTP ${res.status}`)
-        continue
-      }
-      const json = (await res.json()) as { elements?: OsmEl[] }
-      return json.elements ?? []
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error('Network error')
-    }
-  }
-  throw lastError ?? new Error('Overpass request failed')
-}
-
-export async function fetchStopsAlongTrack(
-  points: TrackPoint[],
-  onProgress?: (done: number, total: number) => void,
-): Promise<Stop[]> {
-  const track = withAlong(downsample(points, 20))
-  const boxes = chunkBboxes(track, 22, 800)
-  const byId = new Map<string, OsmEl>()
-
-  for (let i = 0; i < boxes.length; i++) {
-    onProgress?.(i, boxes.length)
-    const elements = await postOverpass(queryForBox(boxes[i]!))
-    for (const el of elements) {
-      byId.set(`${el.type}/${el.id}`, el)
-    }
-    if (i < boxes.length - 1) await sleep(400)
-  }
-  onProgress?.(boxes.length, boxes.length)
-
-  const waterMaxM = 450
-  const groceryMaxM = 900
+function toStops(track: ReturnType<typeof withAlong>, elements: OsmEl[]): Stop[] {
   const stops: Stop[] = []
-
-  for (const [osmId, el] of byId) {
+  const seen = new Set<string>()
+  for (const el of elements) {
+    const osmId = `${el.type}/${el.id}`
+    if (seen.has(osmId)) continue
+    seen.add(osmId)
     const lat = el.lat ?? el.center?.lat
     const lon = el.lon ?? el.center?.lon
     if (lat == null || lon == null) continue
     const type = classify(el.tags)
     if (!type) continue
     const snap = nearestOnTrack(track, lat, lon)
-    const maxM = type === 'water' ? waterMaxM : groceryMaxM
+    const maxM = type === 'water' ? WATER_MAX_M : GROCERY_MAX_M
     if (snap.distM > maxM) continue
     stops.push({
       osmId,
@@ -144,9 +107,135 @@ export async function fetchStopsAlongTrack(
       distFromRouteM: Math.round(snap.distM),
     })
   }
-
   stops.sort((a, b) => a.alongKm - b.alongKm)
   return stops
+}
+
+async function postOverpass(query: string): Promise<OsmEl[]> {
+  let lastError: Error | null = null
+  for (const url of OVERPASS_ENDPOINTS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: `data=${encodeURIComponent(query)}`,
+        })
+        if (res.status === 429 || res.status === 502 || res.status === 504) {
+          lastError = new Error(`Overpass busy (${res.status})`)
+          await sleep(800 * (attempt + 1))
+          continue
+        }
+        if (!res.ok) {
+          lastError = new Error(`Overpass HTTP ${res.status}`)
+          break
+        }
+        const json = (await res.json()) as { elements?: OsmEl[] }
+        return json.elements ?? []
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error('Network error')
+      }
+    }
+  }
+  throw lastError ?? new Error('Overpass request failed')
+}
+
+async function fetchViaOverpass(
+  track: ReturnType<typeof withAlong>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<Stop[]> {
+  const boxes = chunkBboxes(track, 22, 800)
+  const elements: OsmEl[] = []
+  for (let i = 0; i < boxes.length; i++) {
+    onProgress?.(i, boxes.length)
+    elements.push(...(await postOverpass(queryForBox(boxes[i]!))))
+    if (i < boxes.length - 1) await sleep(400)
+  }
+  onProgress?.(boxes.length, boxes.length)
+  return toStops(track, elements)
+}
+
+function tagsFromOsmXml(el: Element): Record<string, string> {
+  const tags: Record<string, string> = {}
+  el.querySelectorAll('tag').forEach((tag) => {
+    const k = tag.getAttribute('k')
+    const v = tag.getAttribute('v')
+    if (k && v) tags[k] = v
+  })
+  return tags
+}
+
+async function fetchViaOsmMap(
+  track: ReturnType<typeof withAlong>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<Stop[]> {
+  const boxes = chunkBboxes(track, 1.2, 250)
+  const elements: OsmEl[] = []
+  for (let i = 0; i < boxes.length; i++) {
+    onProgress?.(i, boxes.length)
+    const box = boxes[i]!
+    const url = `https://api.openstreetmap.org/api/0.6/map?bbox=${box.w},${box.s},${box.e},${box.n}`
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`OSM map HTTP ${res.status}`)
+    const xml = await res.text()
+    const doc = new DOMParser().parseFromString(xml, 'application/xml')
+    const nodes = new Map<string, { lat: number; lon: number }>()
+    doc.querySelectorAll('node').forEach((node) => {
+      const id = node.getAttribute('id')
+      const lat = Number(node.getAttribute('lat'))
+      const lon = Number(node.getAttribute('lon'))
+      if (!id || !Number.isFinite(lat) || !Number.isFinite(lon)) return
+      nodes.set(id, { lat, lon })
+      elements.push({
+        type: 'node',
+        id,
+        lat,
+        lon,
+        tags: tagsFromOsmXml(node),
+      })
+    })
+    doc.querySelectorAll('way').forEach((way) => {
+      const id = way.getAttribute('id')
+      if (!id) return
+      const coords: { lat: number; lon: number }[] = []
+      way.querySelectorAll('nd').forEach((nd) => {
+        const ref = nd.getAttribute('ref')
+        const pt = ref ? nodes.get(ref) : undefined
+        if (pt) coords.push(pt)
+      })
+      if (coords.length === 0) return
+      const lat = coords.reduce((s, p) => s + p.lat, 0) / coords.length
+      const lon = coords.reduce((s, p) => s + p.lon, 0) / coords.length
+      elements.push({
+        type: 'way',
+        id,
+        lat,
+        lon,
+        tags: tagsFromOsmXml(way),
+      })
+    })
+    if (i < boxes.length - 1) await sleep(700)
+  }
+  onProgress?.(boxes.length, boxes.length)
+  return toStops(track, elements)
+}
+
+export async function fetchStopsAlongTrack(
+  points: TrackPoint[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<Stop[]> {
+  const track = withAlong(downsample(points, 20))
+  try {
+    return await fetchViaOverpass(track, onProgress)
+  } catch (overpassErr) {
+    if (trackDistanceKm(points) > 25) {
+      throw overpassErr instanceof Error
+        ? overpassErr
+        : new Error('OpenStreetMap Overpass is busy. Retry when you have signal.')
+    }
+    onProgress?.(0, 1)
+    return await fetchViaOsmMap(track, onProgress)
+  }
 }
 
 function sleep(ms: number): Promise<void> {

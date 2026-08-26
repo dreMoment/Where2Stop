@@ -1,0 +1,1622 @@
+[
+  {
+    "osmId": "node/1504407933",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8518483,
+    "lon": 2.3476069,
+    "alongKm": 0.0,
+    "distFromRouteM": 205
+  },
+  {
+    "osmId": "node/2935088575",
+    "type": "grocery",
+    "name": "AT Supermarch\u00e9",
+    "lat": 48.8538362,
+    "lon": 2.350882,
+    "alongKm": 0.0,
+    "distFromRouteM": 122
+  },
+  {
+    "osmId": "node/2996647511",
+    "type": "grocery",
+    "name": "Bertrand's",
+    "lat": 48.8513488,
+    "lon": 2.3477619,
+    "alongKm": 0.0,
+    "distFromRouteM": 237
+  },
+  {
+    "osmId": "node/4450629789",
+    "type": "grocery",
+    "name": "Carrefour Express",
+    "lat": 48.8508347,
+    "lon": 2.3481426,
+    "alongKm": 0.0,
+    "distFromRouteM": 270
+  },
+  {
+    "osmId": "node/7237383885",
+    "type": "grocery",
+    "name": "Montebello' Market",
+    "lat": 48.8520467,
+    "lon": 2.3487198,
+    "alongKm": 0.0,
+    "distFromRouteM": 132
+  },
+  {
+    "osmId": "node/7799077050",
+    "type": "grocery",
+    "name": "Bien",
+    "lat": 48.85094,
+    "lon": 2.3480537,
+    "alongKm": 0.0,
+    "distFromRouteM": 262
+  },
+  {
+    "osmId": "node/10088098375",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.8541412,
+    "lon": 2.3515043,
+    "alongKm": 0.0,
+    "distFromRouteM": 178
+  },
+  {
+    "osmId": "node/10932404548",
+    "type": "grocery",
+    "name": "Produits de Gr\u00e8ce",
+    "lat": 48.8510002,
+    "lon": 2.3484158,
+    "alongKm": 0.0,
+    "distFromRouteM": 244
+  },
+  {
+    "osmId": "node/11069370142",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8518672,
+    "lon": 2.3519284,
+    "alongKm": 0.0,
+    "distFromRouteM": 200
+  },
+  {
+    "osmId": "way/948654101",
+    "type": "water",
+    "name": "La fontaine de la Vierge",
+    "lat": 48.85255985714286,
+    "lon": 2.3513736,
+    "alongKm": 0.0,
+    "distFromRouteM": 125
+  },
+  {
+    "osmId": "node/5829153640",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8522494,
+    "lon": 2.3479459,
+    "alongKm": 0.04,
+    "distFromRouteM": 157
+  },
+  {
+    "osmId": "node/12104371301",
+    "type": "water",
+    "name": "Fontaine Saint Julien Le Pauvre",
+    "lat": 48.8522661,
+    "lon": 2.3477184,
+    "alongKm": 0.04,
+    "distFromRouteM": 168
+  },
+  {
+    "osmId": "node/13951387009",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8524189,
+    "lon": 2.3477281,
+    "alongKm": 0.04,
+    "distFromRouteM": 156
+  },
+  {
+    "osmId": "node/482156679",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8526052,
+    "lon": 2.3472283,
+    "alongKm": 0.08,
+    "distFromRouteM": 170
+  },
+  {
+    "osmId": "node/8999638227",
+    "type": "grocery",
+    "name": "Delice market",
+    "lat": 48.8519484,
+    "lon": 2.346322,
+    "alongKm": 0.08,
+    "distFromRouteM": 267
+  },
+  {
+    "osmId": "node/8999638229",
+    "type": "grocery",
+    "name": "Casino",
+    "lat": 48.8520167,
+    "lon": 2.3463592,
+    "alongKm": 0.08,
+    "distFromRouteM": 260
+  },
+  {
+    "osmId": "way/1484542823",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.854141205000005,
+    "lon": 2.34848373,
+    "alongKm": 0.16,
+    "distFromRouteM": 14
+  },
+  {
+    "osmId": "node/494251394",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8548336,
+    "lon": 2.3455606,
+    "alongKm": 0.24,
+    "distFromRouteM": 151
+  },
+  {
+    "osmId": "node/494251395",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8552512,
+    "lon": 2.3476157,
+    "alongKm": 0.28,
+    "distFromRouteM": 58
+  },
+  {
+    "osmId": "node/494251397",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8553803,
+    "lon": 2.3476867,
+    "alongKm": 0.28,
+    "distFromRouteM": 68
+  },
+  {
+    "osmId": "node/494251398",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8554292,
+    "lon": 2.3475646,
+    "alongKm": 0.28,
+    "distFromRouteM": 77
+  },
+  {
+    "osmId": "node/494251399",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8552816,
+    "lon": 2.3474675,
+    "alongKm": 0.28,
+    "distFromRouteM": 67
+  },
+  {
+    "osmId": "node/2939292278",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8556477,
+    "lon": 2.3481362,
+    "alongKm": 0.32,
+    "distFromRouteM": 73
+  },
+  {
+    "osmId": "node/3744005023",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8558214,
+    "lon": 2.3475455,
+    "alongKm": 0.32,
+    "distFromRouteM": 113
+  },
+  {
+    "osmId": "node/5222745901",
+    "type": "grocery",
+    "name": "Boulangerie Notre Dame",
+    "lat": 48.8547756,
+    "lon": 2.3502395,
+    "alongKm": 0.41,
+    "distFromRouteM": 97
+  },
+  {
+    "osmId": "node/2440653707",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8564552,
+    "lon": 2.3511205,
+    "alongKm": 0.58,
+    "distFromRouteM": 18
+  },
+  {
+    "osmId": "node/4795398155",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8549796,
+    "lon": 2.3528163,
+    "alongKm": 0.58,
+    "distFromRouteM": 190
+  },
+  {
+    "osmId": "node/697179489",
+    "type": "grocery",
+    "name": "The French Bastards",
+    "lat": 48.8576618,
+    "lon": 2.3525656,
+    "alongKm": 0.62,
+    "distFromRouteM": 131
+  },
+  {
+    "osmId": "node/1928870988",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8569678,
+    "lon": 2.3519723,
+    "alongKm": 0.62,
+    "distFromRouteM": 43
+  },
+  {
+    "osmId": "node/9850561125",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8583728,
+    "lon": 2.3533585,
+    "alongKm": 0.62,
+    "distFromRouteM": 228
+  },
+  {
+    "osmId": "node/2849885928",
+    "type": "grocery",
+    "name": "Carrefour",
+    "lat": 48.8592751,
+    "lon": 2.3537685,
+    "alongKm": 0.66,
+    "distFromRouteM": 328
+  },
+  {
+    "osmId": "node/3980384396",
+    "type": "grocery",
+    "name": "Normal",
+    "lat": 48.8577232,
+    "lon": 2.351174,
+    "alongKm": 0.74,
+    "distFromRouteM": 80
+  },
+  {
+    "osmId": "node/9488141287",
+    "type": "grocery",
+    "name": "Ernest & Valentin",
+    "lat": 48.8580513,
+    "lon": 2.3515416,
+    "alongKm": 0.74,
+    "distFromRouteM": 125
+  },
+  {
+    "osmId": "node/11603160809",
+    "type": "grocery",
+    "name": "Boutique de la Reunion",
+    "lat": 48.8590544,
+    "lon": 2.3521205,
+    "alongKm": 0.74,
+    "distFromRouteM": 241
+  },
+  {
+    "osmId": "node/2685586034",
+    "type": "grocery",
+    "name": "Naturalia",
+    "lat": 48.8585959,
+    "lon": 2.3511475,
+    "alongKm": 0.78,
+    "distFromRouteM": 159
+  },
+  {
+    "osmId": "node/2685586359",
+    "type": "grocery",
+    "name": "Franprix",
+    "lat": 48.8585136,
+    "lon": 2.351317,
+    "alongKm": 0.78,
+    "distFromRouteM": 159
+  },
+  {
+    "osmId": "node/3405085319",
+    "type": "grocery",
+    "name": "Brioche Dor\u00e9e",
+    "lat": 48.8578649,
+    "lon": 2.3506745,
+    "alongKm": 0.78,
+    "distFromRouteM": 74
+  },
+  {
+    "osmId": "node/2421491826",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8577331,
+    "lon": 2.349235,
+    "alongKm": 0.86,
+    "distFromRouteM": 16
+  },
+  {
+    "osmId": "node/8069346965",
+    "type": "grocery",
+    "name": "Maison Marnay",
+    "lat": 48.8587098,
+    "lon": 2.3502262,
+    "alongKm": 0.86,
+    "distFromRouteM": 133
+  },
+  {
+    "osmId": "node/9659990019",
+    "type": "grocery",
+    "name": "Diago Supermarch\u00e9",
+    "lat": 48.858754,
+    "lon": 2.3502488,
+    "alongKm": 0.86,
+    "distFromRouteM": 138
+  },
+  {
+    "osmId": "node/9886121308",
+    "type": "grocery",
+    "name": "Atelier Auger",
+    "lat": 48.8588792,
+    "lon": 2.3499103,
+    "alongKm": 0.86,
+    "distFromRouteM": 136
+  },
+  {
+    "osmId": "node/9917202717",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8580249,
+    "lon": 2.34831,
+    "alongKm": 0.9,
+    "distFromRouteM": 20
+  },
+  {
+    "osmId": "node/9020440383",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8599311,
+    "lon": 2.3504136,
+    "alongKm": 0.9,
+    "distFromRouteM": 253
+  },
+  {
+    "osmId": "node/2685469205",
+    "type": "grocery",
+    "name": "Carrefour City",
+    "lat": 48.8592694,
+    "lon": 2.3492176,
+    "alongKm": 0.94,
+    "distFromRouteM": 143
+  },
+  {
+    "osmId": "way/261092850",
+    "type": "water",
+    "name": "Fontaine du Palmier",
+    "lat": 48.85750166097561,
+    "lon": 2.3472858707317075,
+    "alongKm": 0.94,
+    "distFromRouteM": 99
+  },
+  {
+    "osmId": "node/667339448",
+    "type": "grocery",
+    "name": "Boulangerie Beaubourg",
+    "lat": 48.8618726,
+    "lon": 2.3516408,
+    "alongKm": 0.94,
+    "distFromRouteM": 483
+  },
+  {
+    "osmId": "node/9869162496",
+    "type": "grocery",
+    "name": "Intermarch\u00e9 Express",
+    "lat": 48.8590682,
+    "lon": 2.3482385,
+    "alongKm": 0.98,
+    "distFromRouteM": 86
+  },
+  {
+    "osmId": "node/691742310",
+    "type": "grocery",
+    "name": "Maison Hubert",
+    "lat": 48.8618685,
+    "lon": 2.3510527,
+    "alongKm": 0.98,
+    "distFromRouteM": 459
+  },
+  {
+    "osmId": "node/1986782648",
+    "type": "grocery",
+    "name": "JP Nabyt",
+    "lat": 48.8617189,
+    "lon": 2.3509638,
+    "alongKm": 0.98,
+    "distFromRouteM": 441
+  },
+  {
+    "osmId": "node/12234624980",
+    "type": "grocery",
+    "name": "Intermarch\u00e9",
+    "lat": 48.859236,
+    "lon": 2.3479159,
+    "alongKm": 1.02,
+    "distFromRouteM": 88
+  },
+  {
+    "osmId": "node/7028008473",
+    "type": "grocery",
+    "name": "Carrefour Express",
+    "lat": 48.8619991,
+    "lon": 2.3497161,
+    "alongKm": 1.02,
+    "distFromRouteM": 420
+  },
+  {
+    "osmId": "way/52469222",
+    "type": "water",
+    "name": "Fontaine des Innocents",
+    "lat": 48.86064438076923,
+    "lon": 2.3480163999999997,
+    "alongKm": 1.02,
+    "distFromRouteM": 235
+  },
+  {
+    "osmId": "node/1712034539",
+    "type": "grocery",
+    "name": "Laurent Dheilly",
+    "lat": 48.8593334,
+    "lon": 2.3472863,
+    "alongKm": 1.06,
+    "distFromRouteM": 82
+  },
+  {
+    "osmId": "node/6331744770",
+    "type": "grocery",
+    "name": "Maison Courcelle",
+    "lat": 48.8593022,
+    "lon": 2.3468344,
+    "alongKm": 1.06,
+    "distFromRouteM": 65
+  },
+  {
+    "osmId": "node/9807521821",
+    "type": "grocery",
+    "name": "Mini Market",
+    "lat": 48.857734,
+    "lon": 2.3458187,
+    "alongKm": 1.06,
+    "distFromRouteM": 126
+  },
+  {
+    "osmId": "node/12438733022",
+    "type": "grocery",
+    "name": "Land&Monkeys Les Halles",
+    "lat": 48.8611288,
+    "lon": 2.3479354,
+    "alongKm": 1.06,
+    "distFromRouteM": 283
+  },
+  {
+    "osmId": "node/3475247293",
+    "type": "grocery",
+    "name": "Paris Baguette",
+    "lat": 48.8585053,
+    "lon": 2.3460897,
+    "alongKm": 1.11,
+    "distFromRouteM": 39
+  },
+  {
+    "osmId": "node/4795398232",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8574716,
+    "lon": 2.3455636,
+    "alongKm": 1.11,
+    "distFromRouteM": 159
+  },
+  {
+    "osmId": "node/2003233917",
+    "type": "grocery",
+    "name": "Le March\u00e9 des Halles",
+    "lat": 48.8606381,
+    "lon": 2.3470225,
+    "alongKm": 1.11,
+    "distFromRouteM": 209
+  },
+  {
+    "osmId": "node/3564010993",
+    "type": "grocery",
+    "name": "Sup\u00e9rette des Halles",
+    "lat": 48.8597453,
+    "lon": 2.3465254,
+    "alongKm": 1.11,
+    "distFromRouteM": 104
+  },
+  {
+    "osmId": "way/630959373",
+    "type": "grocery",
+    "name": "Monop'",
+    "lat": 48.86119815384615,
+    "lon": 2.3475848384615388,
+    "alongKm": 1.11,
+    "distFromRouteM": 282
+  },
+  {
+    "osmId": "node/1678185719",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8608218,
+    "lon": 2.3464552,
+    "alongKm": 1.15,
+    "distFromRouteM": 215
+  },
+  {
+    "osmId": "node/12887124837",
+    "type": "grocery",
+    "name": "Paul",
+    "lat": 48.8617545,
+    "lon": 2.3472027,
+    "alongKm": 1.15,
+    "distFromRouteM": 331
+  },
+  {
+    "osmId": "node/2433812998",
+    "type": "grocery",
+    "name": "Franprix",
+    "lat": 48.8591171,
+    "lon": 2.3452865,
+    "alongKm": 1.19,
+    "distFromRouteM": 20
+  },
+  {
+    "osmId": "node/5563839925",
+    "type": "grocery",
+    "name": "La Parisienne",
+    "lat": 48.8605228,
+    "lon": 2.3458549,
+    "alongKm": 1.19,
+    "distFromRouteM": 169
+  },
+  {
+    "osmId": "node/10019638988",
+    "type": "grocery",
+    "name": "Merci J\u00e9r\u00f4me !",
+    "lat": 48.8580577,
+    "lon": 2.3446087,
+    "alongKm": 1.19,
+    "distFromRouteM": 121
+  },
+  {
+    "osmId": "way/512295050",
+    "type": "grocery",
+    "name": "Brioche Dor\u00e9e",
+    "lat": 48.86169095,
+    "lon": 2.3464322333333336,
+    "alongKm": 1.19,
+    "distFromRouteM": 305
+  },
+  {
+    "osmId": "node/2634120982",
+    "type": "grocery",
+    "name": "G20",
+    "lat": 48.8599348,
+    "lon": 2.3449563,
+    "alongKm": 1.23,
+    "distFromRouteM": 85
+  },
+  {
+    "osmId": "node/5001825766",
+    "type": "grocery",
+    "name": "K-Mart",
+    "lat": 48.8605243,
+    "lon": 2.3446535,
+    "alongKm": 1.28,
+    "distFromRouteM": 140
+  },
+  {
+    "osmId": "node/5956655890",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8618755,
+    "lon": 2.3451727,
+    "alongKm": 1.28,
+    "distFromRouteM": 294
+  },
+  {
+    "osmId": "node/678029693",
+    "type": "grocery",
+    "name": "Pain-o-Rama",
+    "lat": 48.8611164,
+    "lon": 2.3441344,
+    "alongKm": 1.32,
+    "distFromRouteM": 189
+  },
+  {
+    "osmId": "node/678802796",
+    "type": "grocery",
+    "name": "Les Vergers Primeurs",
+    "lat": 48.8612358,
+    "lon": 2.3441878,
+    "alongKm": 1.32,
+    "distFromRouteM": 203
+  },
+  {
+    "osmId": "node/3496494727",
+    "type": "grocery",
+    "name": "Au Billot des Halles",
+    "lat": 48.8612897,
+    "lon": 2.3441749,
+    "alongKm": 1.32,
+    "distFromRouteM": 208
+  },
+  {
+    "osmId": "way/1182194271",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.85895548,
+    "lon": 2.34280782,
+    "alongKm": 1.32,
+    "distFromRouteM": 73
+  },
+  {
+    "osmId": "way/1348645859",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.858787480000004,
+    "lon": 2.34283864,
+    "alongKm": 1.32,
+    "distFromRouteM": 88
+  },
+  {
+    "osmId": "node/678825785",
+    "type": "grocery",
+    "name": "Franprix",
+    "lat": 48.8617908,
+    "lon": 2.3438302,
+    "alongKm": 1.36,
+    "distFromRouteM": 252
+  },
+  {
+    "osmId": "way/1182194265",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.858644399999996,
+    "lon": 2.3425689800000002,
+    "alongKm": 1.36,
+    "distFromRouteM": 110
+  },
+  {
+    "osmId": "node/3980826490",
+    "type": "grocery",
+    "name": "La Vie Claire",
+    "lat": 48.8614413,
+    "lon": 2.3430512,
+    "alongKm": 1.4,
+    "distFromRouteM": 197
+  },
+  {
+    "osmId": "node/8459561474",
+    "type": "grocery",
+    "name": "Panier Sympa",
+    "lat": 48.8614391,
+    "lon": 2.342902,
+    "alongKm": 1.4,
+    "distFromRouteM": 194
+  },
+  {
+    "osmId": "node/8702353162",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.862106,
+    "lon": 2.3436854,
+    "alongKm": 1.4,
+    "distFromRouteM": 282
+  },
+  {
+    "osmId": "node/2125707539",
+    "type": "water",
+    "name": "Fontaine de la Croix du Trahoir",
+    "lat": 48.8613815,
+    "lon": 2.3424061,
+    "alongKm": 1.45,
+    "distFromRouteM": 175
+  },
+  {
+    "osmId": "node/4371174629",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8573611,
+    "lon": 2.3406323,
+    "alongKm": 1.45,
+    "distFromRouteM": 291
+  },
+  {
+    "osmId": "node/10054665056",
+    "type": "grocery",
+    "name": "Maria",
+    "lat": 48.8611434,
+    "lon": 2.3426008,
+    "alongKm": 1.45,
+    "distFromRouteM": 155
+  },
+  {
+    "osmId": "node/3980676686",
+    "type": "grocery",
+    "name": "Les Gourmandises de Saint-Honor\u00e9",
+    "lat": 48.8615341,
+    "lon": 2.3416742,
+    "alongKm": 1.53,
+    "distFromRouteM": 168
+  },
+  {
+    "osmId": "node/6192292303",
+    "type": "grocery",
+    "name": "BO&MIE",
+    "lat": 48.8607057,
+    "lon": 2.3409996,
+    "alongKm": 1.53,
+    "distFromRouteM": 64
+  },
+  {
+    "osmId": "node/3059539671",
+    "type": "grocery",
+    "name": "G20",
+    "lat": 48.8622793,
+    "lon": 2.3416985,
+    "alongKm": 1.57,
+    "distFromRouteM": 244
+  },
+  {
+    "osmId": "node/2519923502",
+    "type": "grocery",
+    "name": "Franprix",
+    "lat": 48.8642099,
+    "lon": 2.3427383,
+    "alongKm": 1.61,
+    "distFromRouteM": 470
+  },
+  {
+    "osmId": "node/9672800537",
+    "type": "grocery",
+    "name": "Archibald",
+    "lat": 48.8622122,
+    "lon": 2.3400769,
+    "alongKm": 1.65,
+    "distFromRouteM": 186
+  },
+  {
+    "osmId": "node/3980826513",
+    "type": "grocery",
+    "name": "Aux Castelblangeois",
+    "lat": 48.8622828,
+    "lon": 2.3394325,
+    "alongKm": 1.7,
+    "distFromRouteM": 173
+  },
+  {
+    "osmId": "node/5526228662",
+    "type": "grocery",
+    "name": "Franprix",
+    "lat": 48.8617684,
+    "lon": 2.339452,
+    "alongKm": 1.7,
+    "distFromRouteM": 121
+  },
+  {
+    "osmId": "node/10134042453",
+    "type": "grocery",
+    "name": "baguett.",
+    "lat": 48.8643018,
+    "lon": 2.3412401,
+    "alongKm": 1.7,
+    "distFromRouteM": 431
+  },
+  {
+    "osmId": "way/53818012",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.860358319999996,
+    "lon": 2.338538824,
+    "alongKm": 1.7,
+    "distFromRouteM": 52
+  },
+  {
+    "osmId": "node/10131220680",
+    "type": "grocery",
+    "name": "CocciMarket",
+    "lat": 48.8644893,
+    "lon": 2.3408365,
+    "alongKm": 1.74,
+    "distFromRouteM": 437
+  },
+  {
+    "osmId": "way/53815252",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.8607305,
+    "lon": 2.3360335999999995,
+    "alongKm": 1.86,
+    "distFromRouteM": 93
+  },
+  {
+    "osmId": "way/53815253",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86107296,
+    "lon": 2.3363327,
+    "alongKm": 1.86,
+    "distFromRouteM": 49
+  },
+  {
+    "osmId": "way/53815256",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.860977575,
+    "lon": 2.3361681,
+    "alongKm": 1.86,
+    "distFromRouteM": 64
+  },
+  {
+    "osmId": "node/13725398044",
+    "type": "grocery",
+    "name": "La Boulangerie Di Louvre",
+    "lat": 48.8611578,
+    "lon": 2.3354569,
+    "alongKm": 1.9,
+    "distFromRouteM": 71
+  },
+  {
+    "osmId": "way/53815251",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86077734,
+    "lon": 2.33551898,
+    "alongKm": 1.9,
+    "distFromRouteM": 105
+  },
+  {
+    "osmId": "way/53815254",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86134275,
+    "lon": 2.335819325,
+    "alongKm": 1.9,
+    "distFromRouteM": 39
+  },
+  {
+    "osmId": "way/53815255",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.8612258,
+    "lon": 2.3359365999999997,
+    "alongKm": 1.9,
+    "distFromRouteM": 47
+  },
+  {
+    "osmId": "way/53815258",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.8607989375,
+    "lon": 2.335745525,
+    "alongKm": 1.9,
+    "distFromRouteM": 97
+  },
+  {
+    "osmId": "way/440281437",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86386434,
+    "lon": 2.33747032,
+    "alongKm": 1.9,
+    "distFromRouteM": 267
+  },
+  {
+    "osmId": "way/451555430",
+    "type": "grocery",
+    "name": "Paul",
+    "lat": 48.86125095714285,
+    "lon": 2.335398242857143,
+    "alongKm": 1.94,
+    "distFromRouteM": 63
+  },
+  {
+    "osmId": "node/3701384275",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8642062,
+    "lon": 2.3373893,
+    "alongKm": 1.99,
+    "distFromRouteM": 295
+  },
+  {
+    "osmId": "way/440281436",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.863974840000004,
+    "lon": 2.33698068,
+    "alongKm": 1.99,
+    "distFromRouteM": 257
+  },
+  {
+    "osmId": "node/13725027323",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8606649,
+    "lon": 2.3320998,
+    "alongKm": 2.07,
+    "distFromRouteM": 250
+  },
+  {
+    "osmId": "way/664173647",
+    "type": "water",
+    "name": "Fontaine du Th\u00e9\u00e2tre Fran\u00e7ais - Nymphe fluviale",
+    "lat": 48.86377135,
+    "lon": 2.335569545,
+    "alongKm": 2.07,
+    "distFromRouteM": 179
+  },
+  {
+    "osmId": "node/4212660094",
+    "type": "grocery",
+    "name": "Franprix",
+    "lat": 48.8635123,
+    "lon": 2.3346004,
+    "alongKm": 2.12,
+    "distFromRouteM": 115
+  },
+  {
+    "osmId": "node/10000111349",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8620117,
+    "lon": 2.333082,
+    "alongKm": 2.12,
+    "distFromRouteM": 86
+  },
+  {
+    "osmId": "node/10179545279",
+    "type": "grocery",
+    "name": "\u00c9ric Kayser",
+    "lat": 48.8635887,
+    "lon": 2.3342819,
+    "alongKm": 2.12,
+    "distFromRouteM": 110
+  },
+  {
+    "osmId": "way/664173645",
+    "type": "water",
+    "name": "Fontaine du Th\u00e9\u00e2tre Fran\u00e7ais - Nymphe marine",
+    "lat": 48.86366747,
+    "lon": 2.335007685,
+    "alongKm": 2.12,
+    "distFromRouteM": 148
+  },
+  {
+    "osmId": "way/104212749",
+    "type": "grocery",
+    "name": "Eric Kayser",
+    "lat": 48.86195338,
+    "lon": 2.33249934,
+    "alongKm": 2.16,
+    "distFromRouteM": 117
+  },
+  {
+    "osmId": "node/1477602786",
+    "type": "grocery",
+    "name": "K-mart",
+    "lat": 48.865499,
+    "lon": 2.3352849,
+    "alongKm": 2.21,
+    "distFromRouteM": 325
+  },
+  {
+    "osmId": "node/13249545401",
+    "type": "grocery",
+    "name": "Copains Op\u00e9ra",
+    "lat": 48.865148,
+    "lon": 2.3343899,
+    "alongKm": 2.25,
+    "distFromRouteM": 257
+  },
+  {
+    "osmId": "node/3670563995",
+    "type": "grocery",
+    "name": "S\u00e9bastien Gaudard",
+    "lat": 48.8640823,
+    "lon": 2.3321744,
+    "alongKm": 2.29,
+    "distFromRouteM": 66
+  },
+  {
+    "osmId": "node/3980826540",
+    "type": "grocery",
+    "name": "Yannick Martin",
+    "lat": 48.865069,
+    "lon": 2.3318365,
+    "alongKm": 2.34,
+    "distFromRouteM": 149
+  },
+  {
+    "osmId": "node/682356619",
+    "type": "grocery",
+    "name": "Takumi P\u00e2tisserie - Op\u00e9ra",
+    "lat": 48.8662406,
+    "lon": 2.3337899,
+    "alongKm": 2.34,
+    "distFromRouteM": 331
+  },
+  {
+    "osmId": "node/1569043662",
+    "type": "grocery",
+    "name": "Kioko",
+    "lat": 48.8674114,
+    "lon": 2.3343817,
+    "alongKm": 2.34,
+    "distFromRouteM": 464
+  },
+  {
+    "osmId": "node/1569045985",
+    "type": "grocery",
+    "name": "Monoprix",
+    "lat": 48.8664526,
+    "lon": 2.333868,
+    "alongKm": 2.34,
+    "distFromRouteM": 354
+  },
+  {
+    "osmId": "node/6356369385",
+    "type": "grocery",
+    "name": "Paul",
+    "lat": 48.8667366,
+    "lon": 2.3337411,
+    "alongKm": 2.34,
+    "distFromRouteM": 376
+  },
+  {
+    "osmId": "node/6540145685",
+    "type": "grocery",
+    "name": "Boulangerie Joseph",
+    "lat": 48.8673108,
+    "lon": 2.3348895,
+    "alongKm": 2.34,
+    "distFromRouteM": 475
+  },
+  {
+    "osmId": "way/54201241",
+    "type": "water",
+    "name": "Vivier nord",
+    "lat": 48.86310891034482,
+    "lon": 2.3305581310344827,
+    "alongKm": 2.34,
+    "distFromRouteM": 90
+  },
+  {
+    "osmId": "node/3980764070",
+    "type": "grocery",
+    "name": "Carrefour Express",
+    "lat": 48.865056,
+    "lon": 2.331471,
+    "alongKm": 2.38,
+    "distFromRouteM": 135
+  },
+  {
+    "osmId": "node/5381388505",
+    "type": "grocery",
+    "name": "Midor\u00e9",
+    "lat": 48.8675665,
+    "lon": 2.3332011,
+    "alongKm": 2.38,
+    "distFromRouteM": 441
+  },
+  {
+    "osmId": "node/682364953",
+    "type": "grocery",
+    "name": "My Auchan",
+    "lat": 48.8663061,
+    "lon": 2.3318256,
+    "alongKm": 2.42,
+    "distFromRouteM": 272
+  },
+  {
+    "osmId": "node/11245448829",
+    "type": "grocery",
+    "name": "Barone",
+    "lat": 48.8658905,
+    "lon": 2.331169,
+    "alongKm": 2.42,
+    "distFromRouteM": 210
+  },
+  {
+    "osmId": "way/14037695",
+    "type": "water",
+    "name": "Grand Bassin Rond",
+    "lat": 48.86287353947368,
+    "lon": 2.3293001447368424,
+    "alongKm": 2.42,
+    "distFromRouteM": 152
+  },
+  {
+    "osmId": "node/8795362824",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8620024,
+    "lon": 2.3279089,
+    "alongKm": 2.46,
+    "distFromRouteM": 284
+  },
+  {
+    "osmId": "node/7425712218",
+    "type": "grocery",
+    "name": "Maison Sultanim Paris",
+    "lat": 48.8666162,
+    "lon": 2.3304191,
+    "alongKm": 2.51,
+    "distFromRouteM": 259
+  },
+  {
+    "osmId": "way/96156168",
+    "type": "water",
+    "name": "Ex\u00e8dre sud",
+    "lat": 48.86308026666667,
+    "lon": 2.327477874358974,
+    "alongKm": 2.55,
+    "distFromRouteM": 189
+  },
+  {
+    "osmId": "way/576724335",
+    "type": "water",
+    "name": "Ex\u00e8dre nord",
+    "lat": 48.863684733333336,
+    "lon": 2.327917517948718,
+    "alongKm": 2.55,
+    "distFromRouteM": 114
+  },
+  {
+    "osmId": "node/5341809812",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8633623,
+    "lon": 2.3271559,
+    "alongKm": 2.59,
+    "distFromRouteM": 170
+  },
+  {
+    "osmId": "node/8463717251",
+    "type": "grocery",
+    "name": "Eric Kayser",
+    "lat": 48.8681181,
+    "lon": 2.3306876,
+    "alongKm": 2.59,
+    "distFromRouteM": 419
+  },
+  {
+    "osmId": "node/5341890377",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8644854,
+    "lon": 2.3274308,
+    "alongKm": 2.63,
+    "distFromRouteM": 51
+  },
+  {
+    "osmId": "node/5341890379",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8642802,
+    "lon": 2.3267188,
+    "alongKm": 2.63,
+    "distFromRouteM": 94
+  },
+  {
+    "osmId": "node/6886954085",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8650448,
+    "lon": 2.3253437,
+    "alongKm": 2.76,
+    "distFromRouteM": 61
+  },
+  {
+    "osmId": "node/897993143",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8639555,
+    "lon": 2.3240656,
+    "alongKm": 2.8,
+    "distFromRouteM": 207
+  },
+  {
+    "osmId": "node/4086247188",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8648448,
+    "lon": 2.3247514,
+    "alongKm": 2.8,
+    "distFromRouteM": 96
+  },
+  {
+    "osmId": "node/13725564837",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.864135,
+    "lon": 2.3236442,
+    "alongKm": 2.84,
+    "distFromRouteM": 204
+  },
+  {
+    "osmId": "way/54188993",
+    "type": "water",
+    "name": "Grand Bassin Octogonal",
+    "lat": 48.86449612222222,
+    "lon": 2.3241702666666666,
+    "alongKm": 2.84,
+    "distFromRouteM": 152
+  },
+  {
+    "osmId": "node/3980828290",
+    "type": "grocery",
+    "name": "Aux d\u00e9lices de Manon",
+    "lat": 48.8679291,
+    "lon": 2.3249888,
+    "alongKm": 2.97,
+    "distFromRouteM": 214
+  },
+  {
+    "osmId": "node/3980699442",
+    "type": "grocery",
+    "name": "Ladur\u00e9e",
+    "lat": 48.868472,
+    "lon": 2.3236905,
+    "alongKm": 3.05,
+    "distFromRouteM": 223
+  },
+  {
+    "osmId": "node/12964345802",
+    "type": "grocery",
+    "name": "Copains Rue Royale",
+    "lat": 48.8675021,
+    "lon": 2.3223862,
+    "alongKm": 3.09,
+    "distFromRouteM": 83
+  },
+  {
+    "osmId": "way/72937684",
+    "type": "water",
+    "name": "Fontaine des Fleuves",
+    "lat": 48.86599451851852,
+    "lon": 2.321506551851852,
+    "alongKm": 3.09,
+    "distFromRouteM": 97
+  },
+  {
+    "osmId": "way/72937685",
+    "type": "water",
+    "name": "Fontaine des Mers",
+    "lat": 48.864961975,
+    "lon": 2.320748941666667,
+    "alongKm": 3.09,
+    "distFromRouteM": 224
+  },
+  {
+    "osmId": "node/482783178",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8662853,
+    "lon": 2.3197532,
+    "alongKm": 3.21,
+    "distFromRouteM": 128
+  },
+  {
+    "osmId": "node/2656051570",
+    "type": "grocery",
+    "name": "Traiteur chez Catherine",
+    "lat": 48.8696814,
+    "lon": 2.3227806,
+    "alongKm": 3.21,
+    "distFromRouteM": 310
+  },
+  {
+    "osmId": "node/10591102688",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.8658994,
+    "lon": 2.3187477,
+    "alongKm": 3.25,
+    "distFromRouteM": 201
+  },
+  {
+    "osmId": "node/6886954086",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8668647,
+    "lon": 2.3189697,
+    "alongKm": 3.29,
+    "distFromRouteM": 98
+  },
+  {
+    "osmId": "way/1179707622",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.867942825,
+    "lon": 2.3189968050000003,
+    "alongKm": 3.33,
+    "distFromRouteM": 14
+  },
+  {
+    "osmId": "way/67091995",
+    "type": "water",
+    "name": "Fontaine des Ambassadeurs",
+    "lat": 48.867350449999996,
+    "lon": 2.31800433,
+    "alongKm": 3.37,
+    "distFromRouteM": 84
+  },
+  {
+    "osmId": "node/370560215",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8672033,
+    "lon": 2.3175552,
+    "alongKm": 3.41,
+    "distFromRouteM": 109
+  },
+  {
+    "osmId": "way/1136105125",
+    "type": "water",
+    "name": "Fontaine de Diane",
+    "lat": 48.865924125,
+    "lon": 2.31695986,
+    "alongKm": 3.41,
+    "distFromRouteM": 258
+  },
+  {
+    "osmId": "node/9025964622",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.8664281,
+    "lon": 2.3165061,
+    "alongKm": 3.45,
+    "distFromRouteM": 216
+  },
+  {
+    "osmId": "node/12345948079",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8681094,
+    "lon": 2.3159826,
+    "alongKm": 3.57,
+    "distFromRouteM": 55
+  },
+  {
+    "osmId": "way/66768655",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86691636190476,
+    "lon": 2.315138366666667,
+    "alongKm": 3.57,
+    "distFromRouteM": 198
+  },
+  {
+    "osmId": "way/172459085",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.868755799999995,
+    "lon": 2.3154841,
+    "alongKm": 3.61,
+    "distFromRouteM": 4
+  },
+  {
+    "osmId": "way/66768651",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86696083,
+    "lon": 2.3142232799999998,
+    "alongKm": 3.65,
+    "distFromRouteM": 216
+  },
+  {
+    "osmId": "way/67092064",
+    "type": "water",
+    "name": "Fontaine de la Grille du Coq",
+    "lat": 48.86837937,
+    "lon": 2.314784895,
+    "alongKm": 3.65,
+    "distFromRouteM": 53
+  },
+  {
+    "osmId": "way/66755262",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.867014604999994,
+    "lon": 2.31363175,
+    "alongKm": 3.69,
+    "distFromRouteM": 224
+  },
+  {
+    "osmId": "node/6010949357",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.867688,
+    "lon": 2.3127249,
+    "alongKm": 3.77,
+    "distFromRouteM": 175
+  },
+  {
+    "osmId": "way/66768634",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.867688503125,
+    "lon": 2.312717640625,
+    "alongKm": 3.77,
+    "distFromRouteM": 175
+  },
+  {
+    "osmId": "node/1296654688",
+    "type": "water",
+    "name": "Water tap",
+    "lat": 48.868672,
+    "lon": 2.3127647,
+    "alongKm": 3.81,
+    "distFromRouteM": 73
+  },
+  {
+    "osmId": "way/66758138",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.866884614814815,
+    "lon": 2.3116331148148146,
+    "alongKm": 3.81,
+    "distFromRouteM": 286
+  },
+  {
+    "osmId": "way/67036988",
+    "type": "water",
+    "name": "Fontaine du Cirque",
+    "lat": 48.868961129999995,
+    "lon": 2.31294716,
+    "alongKm": 3.81,
+    "distFromRouteM": 40
+  },
+  {
+    "osmId": "node/1118492966",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8691909,
+    "lon": 2.3123689,
+    "alongKm": 3.85,
+    "distFromRouteM": 28
+  },
+  {
+    "osmId": "node/1296661285",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8671558,
+    "lon": 2.3111844,
+    "alongKm": 3.85,
+    "distFromRouteM": 268
+  },
+  {
+    "osmId": "node/2419010328",
+    "type": "grocery",
+    "name": "Colis\u00e9e Gourmet",
+    "lat": 48.8708653,
+    "lon": 2.3088351,
+    "alongKm": 3.97,
+    "distFromRouteM": 186
+  },
+  {
+    "osmId": "node/2419011359",
+    "type": "grocery",
+    "name": "Maison Kayser",
+    "lat": 48.8703111,
+    "lon": 2.3109794,
+    "alongKm": 3.97,
+    "distFromRouteM": 58
+  },
+  {
+    "osmId": "node/9976470368",
+    "type": "grocery",
+    "name": "Casino Shop",
+    "lat": 48.8711534,
+    "lon": 2.3102761,
+    "alongKm": 3.97,
+    "distFromRouteM": 155
+  },
+  {
+    "osmId": "node/9976485494",
+    "type": "grocery",
+    "name": "Franprix",
+    "lat": 48.8700625,
+    "lon": 2.3102577,
+    "alongKm": 3.97,
+    "distFromRouteM": 49
+  },
+  {
+    "osmId": "node/12215889779",
+    "type": "grocery",
+    "name": "Paul",
+    "lat": 48.8705161,
+    "lon": 2.3098653,
+    "alongKm": 3.97,
+    "distFromRouteM": 105
+  },
+  {
+    "osmId": "node/12532274649",
+    "type": "grocery",
+    "name": "Alimentation G\u00e9n\u00e9rale",
+    "lat": 48.8710595,
+    "lon": 2.3086407,
+    "alongKm": 3.97,
+    "distFromRouteM": 211
+  },
+  {
+    "osmId": "node/12964301801",
+    "type": "water",
+    "name": "Drinking water",
+    "lat": 48.8696931,
+    "lon": 2.3087004,
+    "alongKm": 3.97,
+    "distFromRouteM": 154
+  },
+  {
+    "osmId": "way/67027580",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86929025,
+    "lon": 2.309883885,
+    "alongKm": 3.97,
+    "distFromRouteM": 88
+  },
+  {
+    "osmId": "way/67027581",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.868665705,
+    "lon": 2.31036515,
+    "alongKm": 3.97,
+    "distFromRouteM": 130
+  },
+  {
+    "osmId": "way/67027582",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86890398,
+    "lon": 2.309614775,
+    "alongKm": 3.97,
+    "distFromRouteM": 132
+  },
+  {
+    "osmId": "way/67027584",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.869052880000005,
+    "lon": 2.310629535,
+    "alongKm": 3.97,
+    "distFromRouteM": 84
+  },
+  {
+    "osmId": "way/67027586",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.868681475,
+    "lon": 2.309914035,
+    "alongKm": 3.97,
+    "distFromRouteM": 140
+  },
+  {
+    "osmId": "way/67027587",
+    "type": "water",
+    "name": "Fountain",
+    "lat": 48.86927604,
+    "lon": 2.31033478,
+    "alongKm": 3.97,
+    "distFromRouteM": 67
+  }
+]

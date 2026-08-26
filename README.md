@@ -21,7 +21,7 @@ The race is 4 stages (section 1→2, 2→3, 3→4, 4→5). Rename a stage by edi
 
 ## Where stops come from
 
-Stops come from **OpenStreetMap via the Overpass API** (not Google Maps). Google needs a billed API key; OSM does not, and the result can be stored locally.
+Stops come from **OpenStreetMap**. The app tries the Overpass API first, then falls back to the official OSM map API for shorter tracks if Overpass is busy. Google Maps is not used (it needs a billed API key). Results are saved on the phone.
 
 Water: `drinking_water`, `water_point`, `water_tap`, drinking fountains.
 Grocery: supermarket, convenience, greengrocer, grocery, general store, bakery, butcher.
