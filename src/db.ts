@@ -1,9 +1,11 @@
 import { openDB, type IDBPDatabase } from 'idb'
+import type { StravaRouteSummary } from './strava'
 import type { Race, Stage } from './types'
 
 const DB_NAME = 'race-stops'
 const STORE = 'kv'
 const RACE_KEY = 'race'
+const STRAVA_ROUTES_CACHE_KEY = 'strava:routes'
 const DB_VERSION = 2
 
 export type StoredGpx = {
@@ -65,7 +67,11 @@ export async function clearRace(): Promise<Race> {
   const keys = await database.getAllKeys(STORE)
   await Promise.all(
     keys
-      .filter((key) => typeof key === 'string' && (key === RACE_KEY || key.startsWith('gpx:')))
+      .filter(
+        (key) =>
+          typeof key === 'string' &&
+          (key === RACE_KEY || key === STRAVA_ROUTES_CACHE_KEY || key.startsWith('gpx:')),
+      )
       .map((key) => database.delete(STORE, key)),
   )
   const race = emptyRace()
@@ -85,6 +91,34 @@ export async function loadGpxFile(id: string): Promise<StoredGpx | null> {
 
 export async function deleteGpxFile(id: string): Promise<void> {
   await (await db()).delete(STORE, gpxKey(id))
+}
+
+export async function loadStravaRoutesCache(): Promise<StravaRouteSummary[] | null> {
+  const stored = await (await db()).get(STORE, STRAVA_ROUTES_CACHE_KEY)
+  if (!Array.isArray(stored)) return null
+  return stored as StravaRouteSummary[]
+}
+
+export async function saveStravaRoutesCache(routes: StravaRouteSummary[]): Promise<void> {
+  await (await db()).put(STORE, routes, STRAVA_ROUTES_CACHE_KEY)
+}
+
+export async function clearStravaRoutesCache(): Promise<void> {
+  await (await db()).delete(STORE, STRAVA_ROUTES_CACHE_KEY)
+}
+
+/** Strava route IDs already saved as local GPX anywhere in the race. */
+export function collectedStravaRouteIds(race: Race): Set<string> {
+  const ids = new Set<string>()
+  for (const stage of race.stages) {
+    for (const v of stage.variants) {
+      if (v.stravaRouteId) ids.add(v.stravaRouteId)
+    }
+    for (const seg of stage.segments) {
+      if (seg.stravaRouteId) ids.add(seg.stravaRouteId)
+    }
+  }
+  return ids
 }
 
 export function uid(): string {

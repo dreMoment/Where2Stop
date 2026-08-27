@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react'
-import { BigButton } from './BigButton'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  clearStravaRoutesCache,
+  loadStravaRoutesCache,
+  saveStravaRoutesCache,
+} from '../db'
 import { formatKm } from '../geo'
 import {
   athleteLabel,
@@ -12,17 +16,21 @@ import {
   type StravaImportKind,
   type StravaRouteSummary,
 } from '../strava'
+import { BigButton } from './BigButton'
 
 export function StravaImportPanel({
   stageId,
   kind,
   open,
+  importedRouteIds,
   onClose,
   onImported,
 }: {
   stageId: string
   kind: StravaImportKind
   open: boolean
+  /** Strava route IDs already saved as local GPX — hidden from the list. */
+  importedRouteIds: ReadonlySet<string>
   onClose: () => void
   onImported: (file: File, meta: { stravaRouteId: string }) => void | Promise<void>
 }) {
@@ -30,20 +38,28 @@ export function StravaImportPanel({
   const [athlete, setAthlete] = useState<StravaAthlete | null>(null)
   const [routes, setRoutes] = useState<StravaRouteSummary[]>([])
   const [loading, setLoading] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [importingId, setImportingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    setLoading(true)
-    setError(null)
+
     void (async () => {
+      setError(null)
+      setLoading(false)
+      setRefreshing(false)
+
+      const cached = await loadStravaRoutesCache()
+      if (cancelled) return
+
       try {
         const session = await fetchStravaSession()
         if (cancelled) return
         setConfigured(session.configured)
         setAthlete(session.athlete)
+
         if (!session.configured) {
           setRoutes([])
           setError('Strava is not configured on the server yet.')
@@ -53,25 +69,48 @@ export function StravaImportPanel({
           setRoutes([])
           return
         }
+
+        const hadCache = Boolean(cached && cached.length > 0)
+        if (hadCache && cached) {
+          // Show the last list immediately; refresh in the background.
+          setRoutes(cached)
+          setRefreshing(true)
+        } else {
+          setLoading(true)
+        }
+
         const list = await fetchStravaRoutes()
-        if (!cancelled) setRoutes(list)
+        if (cancelled) return
+        setRoutes(list)
+        await saveStravaRoutesCache(list)
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Could not load Strava.')
-          setRoutes([])
+          // Keep the cached list visible when a background refresh fails.
+          if (!(cached && cached.length > 0)) setRoutes([])
         }
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+          setRefreshing(false)
+        }
       }
     })()
+
     return () => {
       cancelled = true
     }
   }, [open])
 
+  const visibleRoutes = useMemo(
+    () => routes.filter((route) => !importedRouteIds.has(route.id)),
+    [routes, importedRouteIds],
+  )
+
   if (!open) return null
 
   const title = kind === 'variant' ? 'Import variant from Strava' : 'Import mandatory GPX from Strava'
+  const showInitialLoading = loading && visibleRoutes.length === 0
 
   async function importRoute(route: StravaRouteSummary) {
     setImportingId(route.id)
@@ -115,7 +154,7 @@ export function StravaImportPanel({
       {configured && !athlete && (
         <BigButton
           tone="warn"
-          disabled={loading}
+          disabled={loading || refreshing}
           onClick={() => startStravaConnect(stageId, kind)}
         >
           CONNECT WITH STRAVA
@@ -129,9 +168,10 @@ export function StravaImportPanel({
           </div>
           <BigButton
             onClick={() => {
-              void logoutStrava().then(() => {
+              void logoutStrava().then(async () => {
                 setAthlete(null)
                 setRoutes([])
+                await clearStravaRoutesCache()
               })
             }}
           >
@@ -140,13 +180,20 @@ export function StravaImportPanel({
         </div>
       )}
 
-      {loading && <p className="text-lg font-bold m-0">Loading Strava routes…</p>}
-
-      {!loading && athlete && routes.length === 0 && !error && (
-        <p className="text-base font-semibold m-0">No saved routes on this Strava account.</p>
+      {showInitialLoading && <p className="text-lg font-bold m-0">Loading Strava routes…</p>}
+      {refreshing && visibleRoutes.length > 0 && (
+        <p className="text-base font-semibold m-0 opacity-80">Updating routes…</p>
       )}
 
-      {routes.map((route) => (
+      {!showInitialLoading && athlete && visibleRoutes.length === 0 && !error && (
+        <p className="text-base font-semibold m-0">
+          {routes.length > 0
+            ? 'All Strava routes on this account are already saved locally.'
+            : 'No saved routes on this Strava account.'}
+        </p>
+      )}
+
+      {visibleRoutes.map((route) => (
         <div key={route.id} className="border-4 border-black bg-white p-3 flex flex-col gap-2">
           <div className="text-xl font-black leading-tight">{route.name}</div>
           <div className="text-base font-semibold">
