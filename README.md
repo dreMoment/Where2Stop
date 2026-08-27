@@ -56,13 +56,15 @@ After that it keeps working with no signal. Stops live on the phone.
 
 ### Deploy to Vercel (lasting public URL)
 
+Production is **https://race-stops.vercel.app**. Pushes to `main` deploy there automatically via the Vercel GitHub integration.
+
+Manual deploy still works if needed:
+
 ```bash
 npm install
 npx vercel login
 npx vercel --prod
 ```
-
-Vercel detects Vite. Production URL is `https://….vercel.app`. Open that on the phone and install as above.
 
 ## Run locally
 

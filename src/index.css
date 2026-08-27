@@ -38,3 +38,8 @@ select {
 .off-route-banner {
   animation: off-route-pulse 1.2s ease-in-out infinite;
 }
+
+.you-pulse {
+  background: transparent !important;
+  border: none !important;
+}

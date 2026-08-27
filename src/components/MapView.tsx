@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { openingState } from '../hours'
+import { youPulseMarker } from '../leafletYou'
 import type { MandatorySegment, Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -11,9 +12,10 @@ type Props = {
   user?: { lat: number; lon: number } | null
   className?: string
   now?: Date
+  onStopClick?: (stop: Stop) => void
 }
 
-export function MapView({ points, stops, segments = [], user, className, now }: Props) {
+export function MapView({ points, stops, segments = [], user, className, now, onStopClick }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
@@ -79,23 +81,19 @@ export function MapView({ points, stops, segments = [], user, className, now }: 
         fillOpacity: closed ? 0.55 : 1,
       })
       const hoursLine = hours ? `<br/>${escapeHtml(hours.label)}` : ''
+      const tapHint = onStopClick ? '<br/><em>Tap for map</em>' : ''
+      if (onStopClick) {
+        marker.on('click', () => onStopClick(stop))
+      }
       marker.bindPopup(
-        `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along${hoursLine}`,
+        `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along${hoursLine}${tapHint}`,
       )
       marker.addTo(group)
       bounds.extend([stop.lat, stop.lon])
     }
 
     if (user) {
-      L.circleMarker([user.lat, user.lon], {
-        radius: 10,
-        color: '#111',
-        weight: 3,
-        fillColor: '#facc15',
-        fillOpacity: 1,
-      })
-        .bindPopup('You')
-        .addTo(group)
+      youPulseMarker(user.lat, user.lon).addTo(group)
       bounds.extend([user.lat, user.lon])
     }
 
@@ -105,7 +103,7 @@ export function MapView({ points, stops, segments = [], user, className, now }: 
       map.setView([48.86, 2.34], 12)
     }
     setTimeout(() => map.invalidateSize(), 50)
-  }, [points, stops, segments, user, now])
+  }, [points, stops, segments, user, now, onStopClick])
 
   return <div ref={wrapRef} className={className ?? 'h-64 w-full border-4 border-black'} />
 }
