@@ -1,9 +1,14 @@
+import { useState } from 'react'
 import { BigButton, FileButton } from '../components/BigButton'
+import { StravaImportPanel } from '../components/StravaImport'
 import { coversSegment, formatKm } from '../geo'
+import type { StravaImportKind } from '../strava'
 import type { Stage } from '../types'
 
 export function StageScreen({
   stage,
+  initialStravaKind = null,
+  onStravaPanelOpened,
   onBack,
   onRename,
   onAddVariants,
@@ -15,10 +20,12 @@ export function StageScreen({
   onRide,
 }: {
   stage: Stage
+  initialStravaKind?: StravaImportKind | null
+  onStravaPanelOpened?: () => void
   onBack: () => void
   onRename: (name: string) => void
-  onAddVariants: (files: File[]) => void
-  onAddSegments: (files: File[]) => void
+  onAddVariants: (files: File[], options?: { source?: 'upload' | 'strava'; stravaRouteId?: string }) => void | Promise<void>
+  onAddSegments: (files: File[], options?: { source?: 'upload' | 'strava'; stravaRouteId?: string }) => void | Promise<void>
   onOpenVariant: (variantId: string) => void
   onActivate: (variantId: string) => void
   onDeleteVariant: (variantId: string) => void
@@ -26,6 +33,13 @@ export function StageScreen({
   onRide: () => void
 }) {
   const canRide = stage.variants.length > 0
+  const [stravaKind, setStravaKind] = useState<StravaImportKind | null>(null)
+  const openStravaKind = stravaKind ?? initialStravaKind
+
+  function closeStravaPanel() {
+    setStravaKind(null)
+    onStravaPanelOpened?.()
+  }
 
   return (
     <div className="flex flex-col gap-3 p-3 pb-10">
@@ -50,13 +64,17 @@ export function StageScreen({
       <FileButton accept=".gpx,application/gpx+xml" multiple onFiles={onAddSegments}>
         + ADD MANDATORY GPX
       </FileButton>
+      <BigButton onClick={() => setStravaKind('segment')}>+ FROM STRAVA (MANDATORY)</BigButton>
       {stage.segments.length === 0 && (
         <p className="text-base font-semibold m-0">None yet.</p>
       )}
       {stage.segments.map((seg) => (
         <div key={seg.id} className="border-4 border-red-700 p-3 flex flex-col gap-2">
           <div className="text-xl font-black">{seg.name}</div>
-          <div className="text-base font-semibold">{seg.filename}</div>
+          <div className="text-base font-semibold">
+            {seg.filename}
+            {seg.source === 'strava' ? ' · Strava' : ''}
+          </div>
           <BigButton onClick={() => onDeleteSegment(seg.id)}>DELETE SEGMENT</BigButton>
         </div>
       ))}
@@ -65,6 +83,23 @@ export function StageScreen({
       <FileButton accept=".gpx,application/gpx+xml" multiple tone="dark" onFiles={onAddVariants}>
         + ADD VARIANT GPX
       </FileButton>
+      <BigButton tone="warn" onClick={() => setStravaKind('variant')}>
+        + FROM STRAVA (VARIANT)
+      </BigButton>
+
+      {openStravaKind && (
+        <StravaImportPanel
+          stageId={stage.id}
+          kind={openStravaKind}
+          open
+          onClose={closeStravaPanel}
+          onImported={async (file, meta) => {
+            const opts = { source: 'strava' as const, stravaRouteId: meta.stravaRouteId }
+            if (openStravaKind === 'segment') await onAddSegments([file], opts)
+            else await onAddVariants([file], opts)
+          }}
+        />
+      )}
 
       {stage.variants.length === 0 && (
         <p className="text-lg font-semibold">No variants. Upload a GPX for this stage.</p>
@@ -80,6 +115,7 @@ export function StageScreen({
             <div className="text-2xl font-black leading-tight">{v.name}</div>
             <div className="text-base font-semibold">
               {formatKm(v.distanceKm)} · {water} water · {grocery} grocery
+              {v.source === 'strava' ? ' · Strava' : ''}
               {active ? ' · ACTIVE' : ''}
             </div>
             {stage.segments.length > 0 && (
