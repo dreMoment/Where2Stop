@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { clearRace, loadRace, saveRace, uid } from './db'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  clearRace,
+  collectedStravaRouteIds,
+  deleteGpxFile,
+  loadRace,
+  saveGpxFile,
+  saveRace,
+  uid,
+} from './db'
 import { downsample, trackDistanceKm } from './geo'
 import { readGpxFile } from './gpx'
 import { fetchStopsAlongTrack } from './overpass'
@@ -7,6 +15,7 @@ import { HomeScreen } from './screens/HomeScreen'
 import { RideScreen } from './screens/RideScreen'
 import { StageScreen } from './screens/StageScreen'
 import { VariantScreen } from './screens/VariantScreen'
+import { consumeStravaReturn, type StravaImportKind } from './strava'
 import type { Race, Screen, Stage, Variant } from './types'
 
 export default function App() {
@@ -16,6 +25,7 @@ export default function App() {
   const [fetching, setFetching] = useState(false)
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [pendingStravaKind, setPendingStravaKind] = useState<StravaImportKind | null>(null)
   const raceRef = useRef<Race | null>(null)
 
   useEffect(() => {
@@ -23,6 +33,21 @@ export default function App() {
       raceRef.current = loaded
       setRace(loaded)
     })
+  }, [])
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const stravaError = params.get('strava_error')
+    const stravaOk = params.get('strava') === 'connected'
+    if (stravaError) setError(stravaError)
+    if (stravaOk || stravaError) {
+      const ret = consumeStravaReturn()
+      if (ret) {
+        setScreen({ name: 'stage', stageId: ret.stageId })
+        if (stravaOk) setPendingStravaKind(ret.kind)
+      }
+      window.history.replaceState({}, '', window.location.pathname)
+    }
   }, [])
 
   useEffect(() => {
@@ -58,28 +83,51 @@ export default function App() {
     stageId: string,
     files: File[],
     kind: 'variant' | 'segment',
+    options?: { source?: 'upload' | 'strava'; stravaRouteId?: string },
   ) {
     setError(null)
+    const source = options?.source ?? 'upload'
     try {
-      const parsed = await Promise.all(files.map((f) => readGpxFile(f)))
+      const parsed = await Promise.all(
+        files.map(async (f) => {
+          const xml = await f.text()
+          const meta = await readGpxFile(new File([xml], f.name, { type: f.type }))
+          return { ...meta, xml }
+        }),
+      )
+      const ids = parsed.map(() => uid())
+      await Promise.all(
+        parsed.map((p, i) =>
+          saveGpxFile({
+            id: ids[i]!,
+            filename: p.filename,
+            xml: p.xml,
+            source,
+            stravaRouteId: options?.stravaRouteId,
+            savedAt: Date.now(),
+          }),
+        ),
+      )
       await patchStage(stageId, (stage) => {
         if (kind === 'segment') {
           return {
             ...stage,
             segments: [
               ...stage.segments,
-              ...parsed.map((p) => ({
-                id: uid(),
+              ...parsed.map((p, i) => ({
+                id: ids[i]!,
                 name: p.name,
                 filename: p.filename,
                 createdAt: Date.now(),
                 points: downsample(p.points, 20),
+                source,
+                stravaRouteId: options?.stravaRouteId,
               })),
             ],
           }
         }
-        const variants: Variant[] = parsed.map((p) => ({
-          id: uid(),
+        const variants: Variant[] = parsed.map((p, i) => ({
+          id: ids[i]!,
           name: p.name,
           filename: p.filename,
           createdAt: Date.now(),
@@ -88,6 +136,8 @@ export default function App() {
           stops: [],
           fetchedAt: null,
           fetchError: null,
+          source,
+          stravaRouteId: options?.stravaRouteId,
         }))
         return {
           ...stage,
@@ -133,6 +183,11 @@ export default function App() {
     }
   }
 
+  const importedStravaRouteIds = useMemo(
+    () => (race ? collectedStravaRouteIds(race) : new Set<string>()),
+    [race],
+  )
+
   if (!race) {
     return <p className="p-4 text-2xl font-black">Loading saved race…</p>
   }
@@ -174,17 +229,21 @@ export default function App() {
       {screen.name === 'stage' && stage && (
         <StageScreen
           stage={stage}
+          importedStravaRouteIds={importedStravaRouteIds}
+          initialStravaKind={pendingStravaKind}
+          onStravaPanelOpened={() => setPendingStravaKind(null)}
           onBack={() => setScreen({ name: 'home' })}
           onRename={(name) => void patchStage(stage.id, (s) => ({ ...s, name }))}
-          onAddVariants={(files) => void addGpxToStage(stage.id, files, 'variant')}
-          onAddSegments={(files) => void addGpxToStage(stage.id, files, 'segment')}
+          onAddVariants={(files, options) => void addGpxToStage(stage.id, files, 'variant', options)}
+          onAddSegments={(files, options) => void addGpxToStage(stage.id, files, 'segment', options)}
           onOpenVariant={(variantId) =>
             setScreen({ name: 'variant', stageId: stage.id, variantId })
           }
           onActivate={(variantId) =>
             void patchStage(stage.id, (s) => ({ ...s, activeVariantId: variantId }))
           }
-          onDeleteVariant={(variantId) =>
+          onDeleteVariant={(variantId) => {
+            void deleteGpxFile(variantId)
             void patchStage(stage.id, (s) => ({
               ...s,
               variants: s.variants.filter((v) => v.id !== variantId),
@@ -193,13 +252,14 @@ export default function App() {
                   ? (s.variants.find((v) => v.id !== variantId)?.id ?? null)
                   : s.activeVariantId,
             }))
-          }
-          onDeleteSegment={(segmentId) =>
+          }}
+          onDeleteSegment={(segmentId) => {
+            void deleteGpxFile(segmentId)
             void patchStage(stage.id, (s) => ({
               ...s,
               segments: s.segments.filter((seg) => seg.id !== segmentId),
             }))
-          }
+          }}
           onRide={() => setScreen({ name: 'ride', stageId: stage.id })}
         />
       )}

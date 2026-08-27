@@ -27,6 +27,8 @@ export type Variant = {
   stops: Stop[]
   fetchedAt: number | null
   fetchError: string | null
+  source?: 'upload' | 'strava'
+  stravaRouteId?: string
 }
 
 export type MandatorySegment = {
@@ -35,6 +37,8 @@ export type MandatorySegment = {
   filename: string
   createdAt: number
   points: TrackPoint[]
+  source?: 'upload' | 'strava'
+  stravaRouteId?: string
 }
 
 export type Stage = {
