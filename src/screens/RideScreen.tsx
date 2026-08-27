@@ -178,10 +178,6 @@ export function RideScreen({
       <BigButton onClick={onBack}>← {stage.name.toUpperCase()}</BigButton>
       <h1 className="text-3xl font-black m-0 leading-none">RIDE</h1>
       <p className="text-lg font-black m-0">{variant.name}</p>
-      <p className="text-base font-semibold m-0">
-        Next water and grocery are ahead only. Upcoming also lists stops from the last 3 km.
-        Detour up to 3 km. Off-route alert after {OFF_ROUTE_M} m from the track.
-      </p>
 
       {stage.variants.length > 1 && (
         <label className="flex flex-col gap-1 text-lg font-bold">
