@@ -40,7 +40,7 @@ export function HomeScreen({
           <li>Install this app on your phone, then ride with no signal. Lists work offline.</li>
         </ol>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-hidden">
           {race.stages.map((stage) => {
             const active = stage.variants.find((v) => v.id === stage.activeVariantId)
             const stopCount = active?.stops.length ?? 0
