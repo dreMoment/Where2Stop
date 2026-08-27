@@ -12,6 +12,9 @@ import {
 } from '../reach'
 import type { Stage, Stop, StopType, Variant } from '../types'
 
+/** How often ride mode re-reads the device GPS while watching. */
+const GPS_REFRESH_MS = 3000
+
 export function RideScreen({
   stage,
   variant,
@@ -77,15 +80,24 @@ export function RideScreen({
 
   useEffect(() => {
     if (!watching || fakeGps || !navigator.geolocation) return
-    const id = navigator.geolocation.watchPosition(
-      (pos) => {
-        setGps({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-        setGpsError(null)
-      },
-      (err) => setGpsError(err.message || 'GPS failed'),
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
-    )
-    return () => navigator.geolocation.clearWatch(id)
+    const options: PositionOptions = {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 20000,
+    }
+    const refresh = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setGps({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+          setGpsError(null)
+        },
+        (err) => setGpsError(err.message || 'GPS failed'),
+        options,
+      )
+    }
+    refresh()
+    const id = window.setInterval(refresh, GPS_REFRESH_MS)
+    return () => window.clearInterval(id)
   }, [watching, fakeGps])
 
   function toggleGps() {
