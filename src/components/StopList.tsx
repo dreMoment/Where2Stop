@@ -10,6 +10,7 @@ export function StopList({
   now,
   track,
   user,
+  onStopClick,
 }: {
   stops: Stop[]
   filter: 'all' | StopType
@@ -17,6 +18,7 @@ export function StopList({
   now?: Date
   track?: LocatedPoint[]
   user?: TrackPoint | null
+  onStopClick?: (stop: Stop) => void
 }) {
   const list = visibleStops(stops, filter, fromKm)
   const clock = now ?? new Date()
@@ -33,7 +35,14 @@ export function StopList({
     <ul className="flex flex-col gap-3">
       {list.map((stop) => (
         <li key={stop.osmId}>
-          <StopCard stop={stop} fromKm={fromKm} now={clock} track={track} user={user} />
+          <StopCard
+            stop={stop}
+            fromKm={fromKm}
+            now={clock}
+            track={track}
+            user={user}
+            onClick={onStopClick}
+          />
         </li>
       ))}
     </ul>
@@ -47,6 +56,7 @@ export function StopCard({
   huge = false,
   track,
   user,
+  onClick,
 }: {
   stop: Stop
   fromKm?: number
@@ -54,6 +64,7 @@ export function StopCard({
   huge?: boolean
   track?: LocatedPoint[]
   user?: TrackPoint | null
+  onClick?: (stop: Stop) => void
 }) {
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const closed = hours?.status === 'closed'
@@ -69,7 +80,22 @@ export function StopCard({
   const arrowSize = huge ? 88 : 56
 
   return (
-    <div className={`border-4 px-3 py-3 ${palette}`}>
+    <div
+      className={`border-4 px-3 py-3 ${palette}${onClick ? ' cursor-pointer active:opacity-80' : ''}`}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick ? () => onClick(stop) : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onClick(stop)
+              }
+            }
+          : undefined
+      }
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           {reach && (

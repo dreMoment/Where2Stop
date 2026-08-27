@@ -24,3 +24,8 @@ select {
 .leaflet-container {
   font: inherit;
 }
+
+.you-pulse {
+  background: transparent !important;
+  border: none !important;
+}
