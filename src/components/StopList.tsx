@@ -47,8 +47,8 @@ export function StopCard({
   now?: Date
   huge?: boolean
 }) {
-  const hours = openingState(stop.openingHours, now)
-  const closed = hours.status === 'closed'
+  const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
+  const closed = hours?.status === 'closed'
   const reach = fromKm != null ? formatReach(stop, fromKm) : null
   const palette = closed
     ? 'bg-gray-300 text-gray-600 border-gray-500'
@@ -71,9 +71,13 @@ export function StopCard({
         {reach ? ` · ${reach.detail}` : ` · ${formatKm(stop.alongKm)} along · ${stop.distFromRouteM} m off`}
         {closed ? ' · CLOSED' : ''}
       </div>
-      <div className="text-lg font-black mt-1">{hours.label}</div>
-      {hours.raw && hours.status !== 'unknown' && (
-        <div className="text-base font-semibold break-words">{hours.raw}</div>
+      {hours && (
+        <>
+          <div className="text-lg font-black mt-1">{hours.label}</div>
+          {hours.raw && hours.status !== 'unknown' && (
+            <div className="text-base font-semibold break-words">{hours.raw}</div>
+          )}
+        </>
       )}
     </div>
   )
