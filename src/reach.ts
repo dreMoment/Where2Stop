@@ -7,7 +7,10 @@ import type { Stop, StopType, TrackPoint } from './types'
 
 export const DETOUR_MAX_M = 3000
 export const GROCERY_LOOKBACK_KM = 3
+/** Beyond this, stop distances snap to the nearest track point with a warning. */
 export const GPS_ON_TRACK_M = 3000
+/** Beyond this while GPS is on, ride mode treats you as off the route and alerts. */
+export const OFF_ROUTE_M = 200
 
 export type ReachOpts = {
   track?: LocatedPoint[]

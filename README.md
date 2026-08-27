@@ -9,7 +9,7 @@ Offline phone app for a self-supported ultra. Upload GPX files for each of 4 sta
 3. Open the map once on wifi so map tiles get cached for the bits you look at.
 4. Install the app on the phone (Add to Home Screen).
 5. During the race, if a mandatory segment GPX arrives, upload it on that stage. Variants that cover it show **MATCH**. Set the matching one active.
-6. Tap **RIDE**. Start GPS. Next water is the next fountain **ahead**. Next groceries show distance ahead (plus any shop in the last 3 km). Closed shops are grey.
+6. Tap **RIDE**. Start GPS. Next water is the next fountain **ahead**. Next groceries show distance ahead (plus any shop in the last 3 km). Closed shops are grey. If you drift more than **200 m** off the GPX, the phone vibrates, beeps, and shows **OFF ROUTE** (mute if you meant to peel off).
 
 ## What you can upload
 
