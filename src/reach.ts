@@ -82,7 +82,19 @@ export function visibleStops(
 }
 
 export function nextAhead(stops: Stop[], type: StopType, fromKm: number): Stop | undefined {
-  return visibleStops(stops, type, fromKm).find((s) => !isBehind(s, fromKm))
+  return nextAheadN(stops, type, fromKm, 1)[0]
+}
+
+/** Next stops ahead on the route, nearest first, up to `limit`. */
+export function nextAheadN(
+  stops: Stop[],
+  type: StopType,
+  fromKm: number,
+  limit: number,
+): Stop[] {
+  return visibleStops(stops, type, fromKm)
+    .filter((s) => !isBehind(s, fromKm))
+    .slice(0, Math.max(0, limit))
 }
 
 export function groceriesInWindow(stops: Stop[], fromKm: number): Stop[] {

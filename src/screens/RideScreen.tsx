@@ -14,7 +14,7 @@ import {
 import {
   GPS_ON_TRACK_M,
   OFF_ROUTE_M,
-  nextAhead,
+  nextAheadN,
 } from '../reach'
 import type { Stage, Stop, StopType, Variant } from '../types'
 
@@ -24,6 +24,8 @@ const GPS_REFRESH_MS = 3000
 const OFF_ROUTE_CONFIRM = 1
 /** Re-alert while still off route (vibrate + beep + notification). */
 const OFF_ROUTE_REALERT_MS = 20000
+/** Hero cards: next water / grocery candidates ahead on the route. */
+const NEXT_AHEAD_COUNT = 3
 
 export function RideScreen({
   stage,
@@ -64,8 +66,8 @@ export function RideScreen({
   const offRoute = Boolean(watching && along && along.distM > OFF_ROUTE_M)
 
   const fromKm = along ? along.alongKm : 0
-  const nextWater = nextAhead(variant.stops, 'water', fromKm)
-  const nextGrocery = nextAhead(variant.stops, 'grocery', fromKm)
+  const nextWaters = nextAheadN(variant.stops, 'water', fromKm, NEXT_AHEAD_COUNT)
+  const nextGroceries = nextAheadN(variant.stops, 'grocery', fromKm, NEXT_AHEAD_COUNT)
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30000)
@@ -233,26 +235,15 @@ export function RideScreen({
       )}
 
       <h2 className="text-2xl font-black m-0 mt-2">Next water ahead</h2>
-      {nextWater ? (
-        <StopCard
-          stop={nextWater}
-          fromKm={fromKm}
-          now={now}
-          huge
-          track={track}
-          user={gps}
-          onClick={setSelectedStop}
-        />
-      ) : (
+      {nextWaters.length === 0 && (
         <div className="border-4 border-black bg-[#1d4ed8] text-white p-4">
           <div className="text-3xl font-black">None ahead</div>
         </div>
       )}
-
-      <h2 className="text-2xl font-black m-0 mt-2">Next grocery store</h2>
-      {nextGrocery ? (
+      {nextWaters.map((stop) => (
         <StopCard
-          stop={nextGrocery}
+          key={stop.osmId}
+          stop={stop}
           fromKm={fromKm}
           now={now}
           huge
@@ -260,11 +251,26 @@ export function RideScreen({
           user={gps}
           onClick={setSelectedStop}
         />
-      ) : (
+      ))}
+
+      <h2 className="text-2xl font-black m-0 mt-2">Next grocery stores</h2>
+      {nextGroceries.length === 0 && (
         <div className="border-4 border-black bg-[#15803d] text-white p-4">
           <div className="text-3xl font-black">None ahead</div>
         </div>
       )}
+      {nextGroceries.map((stop) => (
+        <StopCard
+          key={stop.osmId}
+          stop={stop}
+          fromKm={fromKm}
+          now={now}
+          huge
+          track={track}
+          user={gps}
+          onClick={setSelectedStop}
+        />
+      ))}
 
       <BigButton onClick={() => setShowMap((v) => !v)}>
         {showMap ? 'HIDE MAP' : 'SHOW MAP'}
