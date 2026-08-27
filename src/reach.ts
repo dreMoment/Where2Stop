@@ -1,9 +1,21 @@
-import { formatKm } from './geo'
-import type { Stop, StopType } from './types'
+import {
+  bearingDeg,
+  formatCompass,
+  formatKm,
+  haversineM,
+  sideOfTrack,
+  type LocatedPoint,
+} from './geo'
+import type { Stop, StopType, TrackPoint } from './types'
 
 export const DETOUR_MAX_M = 3000
 export const GROCERY_LOOKBACK_KM = 3
 export const GPS_ON_TRACK_M = 3000
+
+export type ReachOpts = {
+  track?: LocatedPoint[]
+  user?: TrackPoint | null
+}
 
 export function withinDetour(stop: Stop): boolean {
   return stop.distFromRouteM <= DETOUR_MAX_M
@@ -25,14 +37,44 @@ export function reachKm(stop: Stop, fromKm: number): number {
   return Math.abs(stop.alongKm - fromKm) + stop.distFromRouteM / 1000
 }
 
-export function formatReach(stop: Stop, fromKm: number): { main: string; detail: string; back: boolean } {
+/** Route offset: left/right of travel, or plain metres off. */
+export function formatRouteError(stop: Stop, track?: LocatedPoint[]): string {
+  if (track && track.length > 0) {
+    const side = sideOfTrack(track, stop.lat, stop.lon)
+    const dist = Math.round(side.distM)
+    if (side.side === 'on' || dist < 40) {
+      return dist < 15 ? 'on route' : `${dist} m off route`
+    }
+    return `${dist} m ${side.side.toUpperCase()} of route`
+  }
+  if (stop.distFromRouteM < 15) return 'on route'
+  return `${stop.distFromRouteM} m off route`
+}
+
+/** Crow-fly from GPS to the stop. */
+export function formatFromYou(stop: Stop, user: TrackPoint): string {
+  const d = haversineM(user, stop)
+  const compass = formatCompass(bearingDeg(user, stop))
+  return `${formatKm(d / 1000)} ${compass} from you`
+}
+
+/**
+ * Reach label for ride cards.
+ * `error` is where the stop sits vs the route (and vs you when GPS is on).
+ */
+export function formatReach(
+  stop: Stop,
+  fromKm: number,
+  opts?: ReachOpts,
+): { main: string; detail: string; error: string; back: boolean } {
   const back = isBehind(stop, fromKm)
   const along = Math.abs(stop.alongKm - fromKm)
   const total = reachKm(stop, fromKm)
   const main = back ? `${formatKm(total)} BACK` : formatKm(total)
-  const bits = [`${formatKm(along)} along`]
-  if (stop.distFromRouteM >= 80) bits.push(`${stop.distFromRouteM} m off route`)
-  return { main, detail: bits.join(' · '), back }
+  const detail = back ? `${formatKm(along)} back along route` : `${formatKm(along)} ahead along route`
+  const bits = [formatRouteError(stop, opts?.track)]
+  if (opts?.user) bits.push(formatFromYou(stop, opts.user))
+  return { main, detail, error: bits.join(' · '), back }
 }
 
 export function visibleStops(

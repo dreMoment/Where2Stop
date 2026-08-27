@@ -1,18 +1,22 @@
-import type { Stop, StopType } from '../types'
-import { formatKm } from '../geo'
+import type { Stop, StopType, TrackPoint } from '../types'
+import { formatKm, type LocatedPoint } from '../geo'
 import { openingState } from '../hours'
-import { formatReach, visibleStops } from '../reach'
+import { formatFromYou, formatReach, formatRouteError, visibleStops } from '../reach'
 
 export function StopList({
   stops,
   filter,
   fromKm,
   now,
+  track,
+  user,
 }: {
   stops: Stop[]
   filter: 'all' | StopType
   fromKm?: number
   now?: Date
+  track?: LocatedPoint[]
+  user?: TrackPoint | null
 }) {
   const list = visibleStops(stops, filter, fromKm)
   const clock = now ?? new Date()
@@ -29,7 +33,7 @@ export function StopList({
     <ul className="flex flex-col gap-3">
       {list.map((stop) => (
         <li key={stop.osmId}>
-          <StopCard stop={stop} fromKm={fromKm} now={clock} />
+          <StopCard stop={stop} fromKm={fromKm} now={clock} track={track} user={user} />
         </li>
       ))}
     </ul>
@@ -41,15 +45,27 @@ export function StopCard({
   fromKm,
   now,
   huge = false,
+  track,
+  user,
 }: {
   stop: Stop
   fromKm?: number
   now?: Date
   huge?: boolean
+  track?: LocatedPoint[]
+  user?: TrackPoint | null
 }) {
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const closed = hours?.status === 'closed'
-  const reach = fromKm != null ? formatReach(stop, fromKm) : null
+  const reach = fromKm != null ? formatReach(stop, fromKm, { track, user }) : null
+  const relativeError = reach
+    ? reach.error
+    : [
+        formatRouteError(stop, track),
+        user ? formatFromYou(stop, user) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
   const palette = closed
     ? 'bg-gray-300 text-gray-600 border-gray-500'
     : stop.type === 'water'
@@ -68,8 +84,11 @@ export function StopCard({
       </div>
       <div className="text-lg font-bold mt-1">
         {stop.type === 'water' ? 'WATER' : 'GROCERY'}
-        {reach ? ` · ${reach.detail}` : ` · ${formatKm(stop.alongKm)} along · ${stop.distFromRouteM} m off`}
+        {reach ? ` · ${reach.detail}` : ` · ${formatKm(stop.alongKm)} along route`}
         {closed ? ' · CLOSED' : ''}
+      </div>
+      <div className={`font-black mt-1 ${huge ? 'text-2xl leading-tight' : 'text-xl leading-tight'}`}>
+        {relativeError}
       </div>
       {hours && (
         <>

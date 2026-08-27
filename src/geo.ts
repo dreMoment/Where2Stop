@@ -59,6 +59,54 @@ export function nearestOnTrack(
   return { index: bestI, distM: bestD, alongKm: track[bestI]?.alongKm ?? 0 }
 }
 
+/** Initial bearing from `from` to `to`, degrees clockwise from north. */
+export function bearingDeg(from: TrackPoint, to: TrackPoint): number {
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const φ1 = toRad(from.lat)
+  const φ2 = toRad(to.lat)
+  const Δλ = toRad(to.lon - from.lon)
+  const y = Math.sin(Δλ) * Math.cos(φ2)
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ)
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360
+}
+
+export function formatCompass(deg: number): string {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const
+  return dirs[Math.round(deg / 45) % 8]!
+}
+
+/**
+ * Which side of the track travel direction the point lies on.
+ * Cross product of route tangent × vector to point: positive = left.
+ */
+export function sideOfTrack(
+  track: LocatedPoint[],
+  lat: number,
+  lon: number,
+): { side: 'left' | 'right' | 'on'; distM: number; alongKm: number; index: number } {
+  const snap = nearestOnTrack(track, lat, lon)
+  if (track.length < 2 || snap.distM < 40) {
+    return { side: 'on', distM: snap.distM, alongKm: snap.alongKm, index: snap.index }
+  }
+  const i = snap.index
+  const a = i === 0 ? track[0]! : track[i - 1]!
+  const b = i >= track.length - 1 ? track[i]! : track[i + 1]!
+  const snapPt = track[i]!
+  const midLat = (snapPt.lat * Math.PI) / 180
+  const mPerDegLon = 111_320 * Math.cos(midLat)
+  const toE = (lon - snapPt.lon) * mPerDegLon
+  const toN = (lat - snapPt.lat) * 111_320
+  const te = (b.lon - a.lon) * mPerDegLon
+  const tn = (b.lat - a.lat) * 111_320
+  const cross = te * toN - tn * toE
+  return {
+    side: cross >= 0 ? 'left' : 'right',
+    distM: snap.distM,
+    alongKm: snap.alongKm,
+    index: snap.index,
+  }
+}
+
 export function coversSegment(
   track: TrackPoint[],
   segment: TrackPoint[],
