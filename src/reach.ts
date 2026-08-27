@@ -6,7 +6,8 @@ import {
 import type { Stop, StopType, TrackPoint } from './types'
 
 export const DETOUR_MAX_M = 3000
-export const GROCERY_LOOKBACK_KM = 3
+/** Water and grocery stops already passed still count within this distance. */
+export const LOOKBACK_KM = 3
 /** Beyond this, stop distances snap to the nearest track point with a warning. */
 export const GPS_ON_TRACK_M = 3000
 /** Beyond this while GPS is on, ride mode treats you as off the route and alerts. */
@@ -21,11 +22,11 @@ export function withinDetour(stop: Stop): boolean {
   return stop.distFromRouteM <= DETOUR_MAX_M
 }
 
-/** Ahead on the route, or a grocery in the last 3 km. */
+/** Ahead on the route, or a water/grocery stop in the last 3 km. */
 export function inLookWindow(stop: Stop, fromKm: number): boolean {
   const delta = stop.alongKm - fromKm
   if (delta >= -0.05) return true
-  return stop.type === 'grocery' && delta >= -GROCERY_LOOKBACK_KM
+  return delta >= -LOOKBACK_KM
 }
 
 export function isBehind(stop: Stop, fromKm: number): boolean {
