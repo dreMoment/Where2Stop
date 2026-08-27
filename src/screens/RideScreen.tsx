@@ -239,9 +239,7 @@ export function RideScreen({
           {fakeGps ? 'FAKE GPS · ' : ''}
           {along.distM > GPS_ON_TRACK_M
             ? `GPS is ${formatKm(along.distM / 1000)} off this track — using nearest point`
-            : along.distM > OFF_ROUTE_M
-              ? `Near track at ${formatKm(along.alongKm)} of ${formatKm(variant.distanceKm)}`
-              : `You are at ${formatKm(along.alongKm)} of ${formatKm(variant.distanceKm)}`}
+            : `You are at ${formatKm(along.alongKm)} of ${formatKm(variant.distanceKm)}`}
         </p>
       )}
       {!watching && (
