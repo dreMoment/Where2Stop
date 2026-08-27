@@ -61,6 +61,20 @@ export default function App() {
     }
   }, [])
 
+  useEffect(() => {
+    if (screen.name !== 'home') return
+    const html = document.documentElement
+    const body = document.body
+    const prevHtml = html.style.overflow
+    const prevBody = body.style.overflow
+    html.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    return () => {
+      html.style.overflow = prevHtml
+      body.style.overflow = prevBody
+    }
+  }, [screen.name])
+
   const persist = useCallback(async (next: Race) => {
     raceRef.current = next
     setRace(next)
@@ -206,25 +220,31 @@ export default function App() {
         : undefined
 
   return (
-    <div className="max-w-xl mx-auto min-h-svh bg-white text-black">
+    <div
+      className={`max-w-xl mx-auto bg-white text-black ${
+        screen.name === 'home' ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-svh'
+      }`}
+    >
       {error && (
-        <div className="bg-red-200 border-b-4 border-black px-3 py-3 text-lg font-bold">
+        <div className="shrink-0 bg-red-200 border-b-4 border-black px-3 py-3 text-lg font-bold">
           {error}
         </div>
       )}
       {screen.name === 'home' && (
-        <HomeScreen
-          race={race}
-          online={online}
-          onOpenStage={(stageId) => setScreen({ name: 'stage', stageId })}
-          onReset={() => {
-            if (!confirm('Erase all stages, GPX files, and saved stops on this phone?')) return
-            void clearRace().then((empty) => {
-              setRace(empty)
-              setScreen({ name: 'home' })
-            })
-          }}
-        />
+        <div className="min-h-0 flex-1">
+          <HomeScreen
+            race={race}
+            online={online}
+            onOpenStage={(stageId) => setScreen({ name: 'stage', stageId })}
+            onReset={() => {
+              if (!confirm('Erase all stages, GPX files, and saved stops on this phone?')) return
+              void clearRace().then((empty) => {
+                setRace(empty)
+                setScreen({ name: 'home' })
+              })
+            }}
+          />
+        </div>
       )}
       {screen.name === 'stage' && stage && (
         <StageScreen
