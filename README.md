@@ -22,14 +22,14 @@ The race is 4 stages (section 1→2, 2→3, 3→4, 4→5). Rename a stage by edi
 
 ## Strava setup
 
-Strava token exchange needs a small Vercel API (under `/api`). Create a Strava API application at https://www.strava.com/settings/api (or reuse the one from how2race / where2watt if the callback domain can be this host).
+Strava token exchange needs a small Vercel API (under `/api`). Reuse the how2race / where2watt Strava app (client id `122429`) whose Authorization Callback Domain is **`where2watt.cc`** — Strava allows subdomains, so `race-stops.where2watt.cc` works.
 
-1. Set **Authorization Callback Domain** to `race-stops.vercel.app` (and `localhost` when testing with `vercel dev`).
+1. Production host: **https://race-stops.where2watt.cc** (attach this domain on the Vercel `race-stops` project; DNS already points at Vercel).
 2. In the Vercel project, add env vars:
    - `STRAVA_CLIENT_ID`
    - `STRAVA_CLIENT_SECRET`
    - optional `STRAVA_SESSION_SECRET` (defaults to the client secret)
-3. Redeploy. OAuth redirect used by the app: `https://race-stops.vercel.app/api/auth/strava/callback`.
+3. Redeploy. OAuth redirect used by the app: `https://race-stops.where2watt.cc/api/auth/strava/callback`.
 
 Scopes requested: `read,read_all` (so private saved routes appear).
 
@@ -73,7 +73,9 @@ After that it keeps working with no signal. Stops and saved GPX live on the phon
 
 ### Deploy to Vercel (lasting public URL)
 
-Production is **https://race-stops.vercel.app**. Pushes to `main` deploy there automatically via the Vercel GitHub integration.
+Production is **https://race-stops.where2watt.cc** (also available at https://race-stops.vercel.app). Pushes to `main` deploy there automatically via the Vercel GitHub integration.
+
+Attach the custom domain in Vercel → Project → Settings → Domains → `race-stops.where2watt.cc`.
 
 Manual deploy still works if needed:
 
@@ -81,6 +83,7 @@ Manual deploy still works if needed:
 npm install
 npx vercel login
 npx vercel --prod
+npx vercel alias set <deployment-url> race-stops.where2watt.cc
 ```
 
 Remember to set the Strava env vars on the Vercel project before expecting Connect with Strava to work.
