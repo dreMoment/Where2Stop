@@ -106,7 +106,7 @@ function toStops(track: ReturnType<typeof withAlong>, elements: OsmEl[]): Stop[]
       lon,
       alongKm: snap.alongKm,
       distFromRouteM: Math.round(snap.distM),
-      openingHours: el.tags?.opening_hours?.trim() || null,
+      openingHours: type === 'grocery' ? el.tags?.opening_hours?.trim() || null : null,
     })
   }
   stops.sort((a, b) => a.alongKm - b.alongKm)
