@@ -25,6 +25,20 @@ select {
   font: inherit;
 }
 
+@keyframes off-route-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.82;
+  }
+}
+
+.off-route-banner {
+  animation: off-route-pulse 1.2s ease-in-out infinite;
+}
+
 .you-pulse {
   background: transparent !important;
   border: none !important;

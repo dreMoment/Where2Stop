@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopCard, StopList } from '../components/StopList'
@@ -6,7 +6,15 @@ import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, nearestOnTrack, withAlong } from '../geo'
 import { openingState } from '../hours'
 import {
+  beepOffRoute,
+  ensureNotifyPermission,
+  notifyOffRoute,
+  vibrateOffRoute,
+  vibrateOnRoute,
+} from '../notify'
+import {
   GPS_ON_TRACK_M,
+  OFF_ROUTE_M,
   groceriesInWindow,
   isBehind,
   nextAhead,
@@ -15,6 +23,10 @@ import type { Stage, Stop, StopType, Variant } from '../types'
 
 /** How often ride mode re-reads the device GPS while watching. */
 const GPS_REFRESH_MS = 3000
+/** Need this many consecutive off-route GPS samples before alerting. */
+const OFF_ROUTE_CONFIRM = 1
+/** Re-alert while still off route (vibrate + beep + notification). */
+const OFF_ROUTE_REALERT_MS = 20000
 
 export function RideScreen({
   stage,
@@ -34,7 +46,16 @@ export function RideScreen({
   const [watching, setWatching] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const [fakeGps, setFakeGps] = useState(false)
+  const [alertsMuted, setAlertsMuted] = useState(false)
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null)
+  const offStreak = useRef(0)
+  const wasOff = useRef(false)
+  const lastAlertAt = useRef(0)
+  const alertsMutedRef = useRef(false)
+
+  useEffect(() => {
+    alertsMutedRef.current = alertsMuted
+  }, [alertsMuted])
 
   const track = useMemo(() => withAlong(variant.points), [variant.points])
 
@@ -42,6 +63,8 @@ export function RideScreen({
     if (!gps || track.length === 0) return null
     return nearestOnTrack(track, gps.lat, gps.lon)
   }, [gps, track])
+
+  const offRoute = Boolean(watching && along && along.distM > OFF_ROUTE_M)
 
   const fromKm = along ? along.alongKm : 0
   const nextWater = nextAhead(variant.stops, 'water', fromKm)
@@ -102,10 +125,54 @@ export function RideScreen({
     return () => window.clearInterval(id)
   }, [watching, fakeGps])
 
+  useEffect(() => {
+    if (!watching) {
+      offStreak.current = 0
+      wasOff.current = false
+      lastAlertAt.current = 0
+      return
+    }
+    if (!along) return
+
+    if (along.distM <= OFF_ROUTE_M) {
+      offStreak.current = 0
+      if (wasOff.current) {
+        wasOff.current = false
+        setAlertsMuted(false)
+        vibrateOnRoute()
+      }
+      return
+    }
+
+    offStreak.current += 1
+    if (offStreak.current < OFF_ROUTE_CONFIRM) return
+
+    const first = !wasOff.current
+    wasOff.current = true
+
+    if (alertsMutedRef.current) return
+    const nowMs = Date.now()
+    if (!first && nowMs - lastAlertAt.current < OFF_ROUTE_REALERT_MS) return
+    lastAlertAt.current = nowMs
+    vibrateOffRoute()
+    beepOffRoute()
+    notifyOffRoute(along.distM)
+  }, [along, watching])
+
+  function muteAlerts(muted: boolean) {
+    setAlertsMuted(muted)
+    if (muted || !offRoute || !along) return
+    lastAlertAt.current = Date.now()
+    vibrateOffRoute()
+    beepOffRoute()
+    notifyOffRoute(along.distM)
+  }
+
   function toggleGps() {
     if (watching) {
       setWatching(false)
       setFakeGps(false)
+      setAlertsMuted(false)
       localStorage.removeItem('fakeGps')
       return
     }
@@ -115,6 +182,7 @@ export function RideScreen({
     }
     setGpsError(null)
     setWatching(true)
+    void ensureNotifyPermission()
   }
 
   return (
@@ -124,6 +192,7 @@ export function RideScreen({
       <p className="text-lg font-black m-0">{variant.name}</p>
       <p className="text-base font-semibold m-0">
         Ahead on the route only. Groceries from the last 3 km still count. Detour up to 3 km.
+        Off-route alert after {OFF_ROUTE_M} m from the track.
       </p>
 
       {stage.variants.length > 1 && (
@@ -147,6 +216,26 @@ export function RideScreen({
         {watching ? 'STOP GPS' : 'START GPS'}
       </BigButton>
       {gpsError && <p className="text-lg font-bold text-red-800 m-0">{gpsError}</p>}
+      {offRoute && along && (
+        <div
+          className="off-route-banner border-4 border-black bg-[#9f1239] text-white p-4"
+          role="alert"
+          aria-live="assertive"
+        >
+          <div className="text-3xl font-black leading-none">OFF ROUTE</div>
+          <p className="text-xl font-bold m-0 mt-2">
+            {formatKm(along.distM / 1000)} from the track
+            {alertsMuted ? ' · alerts muted' : ''}
+          </p>
+          <BigButton
+            className="mt-3 min-h-14 text-lg"
+            tone="plain"
+            onClick={() => muteAlerts(!alertsMuted)}
+          >
+            {alertsMuted ? 'UNMUTE ALERTS' : 'MUTE ALERTS'}
+          </BigButton>
+        </div>
+      )}
       {along && (
         <p className="text-xl font-black m-0">
           {fakeGps ? 'FAKE GPS · ' : ''}
