@@ -1,5 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { requireSession, stravaConfigured, stravaFetch } from '../../../lib/stravaServer'
+import {
+  decodePolyline,
+  parseStravaJson,
+  pointsToGpx,
+  requireSession,
+  stravaConfigured,
+  stravaFetch,
+} from '../../../lib/stravaServer'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
@@ -22,8 +29,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const apiRes = await stravaFetch(session.accessToken, `/routes/${id}/export_gpx`)
-    if (!apiRes.ok) {
-      const text = await apiRes.text()
+    if (apiRes.ok) {
+      const gpx = await apiRes.text()
+      if (gpx.includes('<gpx') || gpx.includes('<GPX')) {
+        res.setHeader('Content-Type', 'application/gpx+xml; charset=utf-8')
+        res.setHeader('Cache-Control', 'private, no-store')
+        res.status(200).send(gpx)
+        return
+      }
+    }
+
+    // Fallback: some routes 404 on export_gpx; rebuild GPX from route polyline.
+    const detailRes = await stravaFetch(session.accessToken, `/routes/${id}`)
+    if (!detailRes.ok) {
+      const text = await detailRes.text()
       let message = `Strava GPX export failed (${apiRes.status})`
       try {
         const parsed = JSON.parse(text) as { message?: string }
@@ -31,16 +50,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } catch {
         /* keep default */
       }
-      res.status(apiRes.status === 404 ? 404 : 502).json({ error: message })
+      res.status(detailRes.status === 404 ? 404 : 502).json({ error: message })
       return
     }
 
-    const gpx = await apiRes.text()
-    if (!gpx.includes('<gpx') && !gpx.includes('<GPX')) {
-      res.status(502).json({ error: 'Strava did not return GPX for this route.' })
+    const detail = parseStravaJson<{
+      name?: string
+      map?: { polyline?: string | null; summary_polyline?: string | null }
+    }>(await detailRes.text())
+    const encoded = detail.map?.polyline || detail.map?.summary_polyline
+    if (!encoded) {
+      res.status(502).json({
+        error: 'Strava has no GPX or polyline for this route.',
+      })
       return
     }
-
+    const points = decodePolyline(encoded)
+    if (points.length < 2) {
+      res.status(502).json({ error: 'Strava polyline for this route is too short.' })
+      return
+    }
+    const gpx = pointsToGpx(detail.name?.trim() || `Strava route ${id}`, points)
     res.setHeader('Content-Type', 'application/gpx+xml; charset=utf-8')
     res.setHeader('Cache-Control', 'private, no-store')
     res.status(200).send(gpx)

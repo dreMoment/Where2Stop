@@ -242,6 +242,13 @@ type StravaRouteApi = {
   private?: boolean
   updated_at?: string
   timestamp?: number
+  map?: { polyline?: string | null; summary_polyline?: string | null }
+}
+
+/** Strava route ids exceed JS safe integers — keep 16+ digit numbers as strings. */
+export function parseStravaJson<T>(text: string): T {
+  const safe = text.replace(/([:\[,]\s*)(-?\d{16,})(\s*[,\}\]])/g, '$1"$2"$3')
+  return JSON.parse(safe) as T
 }
 
 export function mapRoute(route: StravaRouteApi): StravaRouteSummary {
@@ -267,4 +274,52 @@ export async function stravaFetch(accessToken: string, path: string, init?: Requ
     },
   })
   return res
+}
+
+/** Decode Google encoded polyline into lat/lon pairs. */
+export function decodePolyline(encoded: string): Array<{ lat: number; lon: number }> {
+  const points: Array<{ lat: number; lon: number }> = []
+  let index = 0
+  let lat = 0
+  let lon = 0
+  while (index < encoded.length) {
+    let result = 0
+    let shift = 0
+    let b: number
+    do {
+      b = encoded.charCodeAt(index++) - 63
+      result |= (b & 0x1f) << shift
+      shift += 5
+    } while (b >= 0x20)
+    lat += result & 1 ? ~(result >> 1) : result >> 1
+
+    result = 0
+    shift = 0
+    do {
+      b = encoded.charCodeAt(index++) - 63
+      result |= (b & 0x1f) << shift
+      shift += 5
+    } while (b >= 0x20)
+    lon += result & 1 ? ~(result >> 1) : result >> 1
+
+    points.push({ lat: lat / 1e5, lon: lon / 1e5 })
+  }
+  return points
+}
+
+export function pointsToGpx(
+  name: string,
+  points: Array<{ lat: number; lon: number; ele?: number }>,
+): string {
+  const escaped = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const trkpts = points
+    .map((p) => {
+      const ele = p.ele != null && Number.isFinite(p.ele) ? `<ele>${p.ele}</ele>` : ''
+      return `<trkpt lat="${p.lat}" lon="${p.lon}">${ele}</trkpt>`
+    })
+    .join('')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="race-stops" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>${escaped}</name><trkseg>${trkpts}</trkseg></trk>
+</gpx>`
 }

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import {
   mapRoute,
+  parseStravaJson,
   requireSession,
   stravaConfigured,
   stravaFetch,
@@ -30,7 +31,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const body = (await apiRes.json().catch(() => null)) as { message?: string } | null
         throw new Error(body?.message || `Strava routes failed (${apiRes.status})`)
       }
-      const batch = (await apiRes.json()) as unknown[]
+      const text = await apiRes.text()
+      const batch = parseStravaJson<unknown[]>(text)
       if (!Array.isArray(batch) || batch.length === 0) break
       for (const item of batch) {
         routes.push(mapRoute(item as Parameters<typeof mapRoute>[0]))
