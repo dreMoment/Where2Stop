@@ -6,23 +6,14 @@ export function HomeScreen({
   race,
   online,
   onOpenStage,
-  onRide,
-  onLoadSample,
   onReset,
-  loadingSample,
 }: {
   race: Race
   online: boolean
   onOpenStage: (stageId: string) => void
-  onRide: (stageId: string) => void
-  onLoadSample: () => void
   onReset: () => void
-  loadingSample: boolean
 }) {
   const hasAnyTrack = race.stages.some((s) => s.variants.length > 0)
-  const rideStage =
-    race.stages.find((s) => s.activeVariantId && s.variants.length > 0) ??
-    race.stages.find((s) => s.variants.length > 0)
 
   return (
     <div className="flex flex-col gap-3 p-3 pb-10">
@@ -34,12 +25,6 @@ export function HomeScreen({
       <p className={`text-xl font-black m-0 ${online ? 'text-green-800' : 'text-red-800'}`}>
         {online ? 'ONLINE — fetch stops now' : 'OFFLINE — using saved data'}
       </p>
-
-      {rideStage && (
-        <BigButton tone="dark" onClick={() => onRide(rideStage.id)}>
-          RIDE {rideStage.name.toUpperCase()}
-        </BigButton>
-      )}
 
       {race.stages.map((stage) => {
         const active = stage.variants.find((v) => v.id === stage.activeVariantId)
@@ -64,12 +49,6 @@ export function HomeScreen({
           </BigButton>
         )
       })}
-
-      {!hasAnyTrack && (
-        <BigButton tone="warn" disabled={loadingSample} onClick={onLoadSample}>
-          {loadingSample ? 'LOADING SAMPLE…' : 'LOAD SAMPLE STAGE 1 (PARIS)'}
-        </BigButton>
-      )}
 
       {hasAnyTrack && (
         <BigButton onClick={onReset}>ERASE ALL LOCAL DATA</BigButton>

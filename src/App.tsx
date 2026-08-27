@@ -7,7 +7,7 @@ import { HomeScreen } from './screens/HomeScreen'
 import { RideScreen } from './screens/RideScreen'
 import { StageScreen } from './screens/StageScreen'
 import { VariantScreen } from './screens/VariantScreen'
-import type { Race, Screen, Stage, Stop, Variant } from './types'
+import type { Race, Screen, Stage, Variant } from './types'
 
 export default function App() {
   const [race, setRace] = useState<Race | null>(null)
@@ -15,7 +15,6 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine)
   const [fetching, setFetching] = useState(false)
   const [progress, setProgress] = useState<string | null>(null)
-  const [loadingSample, setLoadingSample] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const raceRef = useRef<Race | null>(null)
 
@@ -134,60 +133,6 @@ export default function App() {
     }
   }
 
-  async function loadSample() {
-    setLoadingSample(true)
-    setError(null)
-    try {
-      const files = await Promise.all(
-        [
-          ['stage1-via-river.gpx', 'variant'],
-          ['stage1-via-north.gpx', 'variant'],
-          ['stage1-mandatory.gpx', 'segment'],
-        ].map(async ([name, kind]) => {
-          const res = await fetch(`/sample/${name}`, { cache: 'no-store' })
-          if (!res.ok) throw new Error(`Missing sample ${name}`)
-          const blob = await res.blob()
-          return { kind, file: new File([blob], name, { type: 'application/gpx+xml' }) }
-        }),
-      )
-      const stopsRes = await fetch('/sample/stage1-via-river-stops.json', { cache: 'no-store' })
-      if (!stopsRes.ok) throw new Error('Missing sample stops')
-      const sampleStops = ((await stopsRes.json()) as Stop[]).map((s) => ({
-        ...s,
-        openingHours: s.openingHours ?? null,
-      }))
-      const stageId = 'stage-1'
-      await addGpxToStage(
-        stageId,
-        files.filter((f) => f.kind === 'variant').map((f) => f.file),
-        'variant',
-      )
-      await addGpxToStage(
-        stageId,
-        files.filter((f) => f.kind === 'segment').map((f) => f.file),
-        'segment',
-      )
-      const river = raceRef.current?.stages
-        .find((s) => s.id === stageId)
-        ?.variants.find((v) => v.filename.includes('via-river'))
-      if (river) {
-        await patchStage(stageId, (s) => ({
-          ...s,
-          variants: s.variants.map((v) =>
-            v.id === river.id
-              ? { ...v, stops: sampleStops, fetchedAt: Date.now(), fetchError: null }
-              : v,
-          ),
-        }))
-      }
-      setScreen({ name: 'stage', stageId })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sample load failed')
-    } finally {
-      setLoadingSample(false)
-    }
-  }
-
   if (!race) {
     return <p className="p-4 text-2xl font-black">Loading saved race…</p>
   }
@@ -216,10 +161,7 @@ export default function App() {
         <HomeScreen
           race={race}
           online={online}
-          loadingSample={loadingSample}
           onOpenStage={(stageId) => setScreen({ name: 'stage', stageId })}
-          onRide={(stageId) => setScreen({ name: 'ride', stageId })}
-          onLoadSample={() => void loadSample()}
           onReset={() => {
             if (!confirm('Erase all stages, GPX files, and saved stops on this phone?')) return
             void clearRace().then((empty) => {
