@@ -107,8 +107,8 @@ export function StravaImportPanel({
 
       {!configured && (
         <p className="text-base font-semibold m-0">
-          Add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET on Vercel, and set the Strava callback domain to
-          this app host.
+          Add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET on Vercel (or run `vercel dev` locally), and set
+          the Strava Authorization Callback Domain to this app host.
         </p>
       )}
 

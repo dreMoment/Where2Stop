@@ -32,11 +32,16 @@ async function readJson<T>(res: Response): Promise<T> {
 }
 
 export async function fetchStravaSession(): Promise<StravaSessionResponse> {
-  const res = await fetch('/api/auth/session', { cache: 'no-store' })
-  if (!res.ok) {
+  try {
+    const res = await fetch('/api/auth/session', { cache: 'no-store' })
+    const type = res.headers.get('content-type') || ''
+    if (!res.ok || !type.includes('application/json')) {
+      return { authenticated: false, configured: false, athlete: null }
+    }
+    return readJson<StravaSessionResponse>(res)
+  } catch {
     return { authenticated: false, configured: false, athlete: null }
   }
-  return readJson<StravaSessionResponse>(res)
 }
 
 export async function logoutStrava(): Promise<void> {

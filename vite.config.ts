@@ -1,10 +1,71 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.statusCode = status
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Cache-Control', 'private, no-store')
+  res.end(JSON.stringify(body))
+}
+
+/** Keep Vite from serving /api/*.ts as browser modules during `npm run dev`. */
+function stravaApiDevStub(): Plugin {
+  return {
+    name: 'strava-api-dev-stub',
+    configureServer(server) {
+      server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+        const url = req.url?.split('?')[0] || ''
+        if (!url.startsWith('/api/')) return next()
+
+        const configured = Boolean(
+          process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET,
+        )
+
+        if (url === '/api/auth/session' && req.method === 'GET') {
+          json(res, 200, { authenticated: false, configured, athlete: null })
+          return
+        }
+        if (url === '/api/auth/logout' && req.method === 'POST') {
+          json(res, 200, { ok: true })
+          return
+        }
+        if (url === '/api/auth/strava' && req.method === 'GET') {
+          json(res, 503, {
+            error:
+              'Strava OAuth needs `vercel dev` (or a deployed preview) with STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET.',
+          })
+          return
+        }
+        if (url === '/api/routes' && req.method === 'GET') {
+          json(res, configured ? 401 : 503, {
+            error: configured
+              ? 'Connect Strava to load your routes.'
+              : 'Strava is not configured. Use vercel dev with env vars, or a deployed preview.',
+          })
+          return
+        }
+        if (/^\/api\/routes\/\d+\/gpx$/.test(url) && req.method === 'GET') {
+          json(res, configured ? 401 : 503, {
+            error: configured
+              ? 'Connect Strava to download GPX.'
+              : 'Strava is not configured on this dev server.',
+          })
+          return
+        }
+
+        json(res, 404, { error: `No local stub for ${url}. Use vercel dev for full Strava API.` })
+      })
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
+    stravaApiDevStub(),
     react(),
     tailwindcss(),
     VitePWA({
