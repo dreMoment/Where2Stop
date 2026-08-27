@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopList } from '../components/StopList'
+import { StopMapModal } from '../components/StopMapModal'
 import { formatKm } from '../geo'
-import type { Stage, StopType, Variant } from '../types'
+import type { Stage, Stop, StopType, Variant } from '../types'
 
 export function VariantScreen({
   stage,
@@ -27,6 +28,7 @@ export function VariantScreen({
   const [filter, setFilter] = useState<'all' | StopType>('all')
   const [showMap, setShowMap] = useState(true)
   const [now, setNow] = useState(() => new Date())
+  const [selectedStop, setSelectedStop] = useState<Stop | null>(null)
   const water = variant.stops.filter((s) => s.type === 'water').length
   const grocery = variant.stops.filter((s) => s.type === 'grocery').length
 
@@ -68,7 +70,13 @@ export function VariantScreen({
         {showMap ? 'HIDE MAP' : 'SHOW MAP'}
       </BigButton>
       {showMap && (
-        <MapView points={variant.points} stops={variant.stops} segments={stage.segments} now={now} />
+        <MapView
+          points={variant.points}
+          stops={variant.stops}
+          segments={stage.segments}
+          now={now}
+          onStopClick={setSelectedStop}
+        />
       )}
 
       <div className="grid grid-cols-3 gap-2">
@@ -88,7 +96,11 @@ export function VariantScreen({
           No stops yet. Fetch while you have signal. Results stay on this phone.
         </p>
       )}
-      <StopList stops={variant.stops} filter={filter} now={now} />
+      <StopList stops={variant.stops} filter={filter} now={now} onStopClick={setSelectedStop} />
+
+      {selectedStop && (
+        <StopMapModal stop={selectedStop} now={now} onClose={() => setSelectedStop(null)} />
+      )}
     </div>
   )
 }

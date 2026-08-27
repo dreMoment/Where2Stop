@@ -11,9 +11,10 @@ type Props = {
   user?: { lat: number; lon: number } | null
   className?: string
   now?: Date
+  onStopClick?: (stop: Stop) => void
 }
 
-export function MapView({ points, stops, segments = [], user, className, now }: Props) {
+export function MapView({ points, stops, segments = [], user, className, now, onStopClick }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
@@ -78,9 +79,16 @@ export function MapView({ points, stops, segments = [], user, className, now }: 
         fillColor: color,
         fillOpacity: closed ? 0.55 : 1,
       })
-      marker.bindPopup(
-        `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along<br/>${escapeHtml(hours.label)}`,
-      )
+      if (onStopClick) {
+        marker.on('click', () => onStopClick(stop))
+        marker.bindPopup(
+          `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along<br/>${escapeHtml(hours.label)}<br/><em>Tap for route map</em>`,
+        )
+      } else {
+        marker.bindPopup(
+          `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along<br/>${escapeHtml(hours.label)}`,
+        )
+      }
       marker.addTo(group)
       bounds.extend([stop.lat, stop.lon])
     }
@@ -104,7 +112,7 @@ export function MapView({ points, stops, segments = [], user, className, now }: 
       map.setView([48.86, 2.34], 12)
     }
     setTimeout(() => map.invalidateSize(), 50)
-  }, [points, stops, segments, user, now])
+  }, [points, stops, segments, user, now, onStopClick])
 
   return <div ref={wrapRef} className={className ?? 'h-64 w-full border-4 border-black'} />
 }

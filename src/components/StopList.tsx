@@ -8,11 +8,13 @@ export function StopList({
   filter,
   fromKm,
   now,
+  onStopClick,
 }: {
   stops: Stop[]
   filter: 'all' | StopType
   fromKm?: number
   now?: Date
+  onStopClick?: (stop: Stop) => void
 }) {
   const list = visibleStops(stops, filter, fromKm)
   const clock = now ?? new Date()
@@ -29,7 +31,7 @@ export function StopList({
     <ul className="flex flex-col gap-3">
       {list.map((stop) => (
         <li key={stop.osmId}>
-          <StopCard stop={stop} fromKm={fromKm} now={clock} />
+          <StopCard stop={stop} fromKm={fromKm} now={clock} onClick={onStopClick} />
         </li>
       ))}
     </ul>
@@ -41,11 +43,13 @@ export function StopCard({
   fromKm,
   now,
   huge = false,
+  onClick,
 }: {
   stop: Stop
   fromKm?: number
   now?: Date
   huge?: boolean
+  onClick?: (stop: Stop) => void
 }) {
   const hours = openingState(stop.openingHours, now)
   const closed = hours.status === 'closed'
@@ -57,7 +61,22 @@ export function StopCard({
       : 'bg-[#dcfce7] text-black border-black'
 
   return (
-    <div className={`border-4 px-3 py-3 ${palette}`}>
+    <div
+      className={`border-4 px-3 py-3 ${palette}${onClick ? ' cursor-pointer active:opacity-80' : ''}`}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick ? () => onClick(stop) : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onClick(stop)
+              }
+            }
+          : undefined
+      }
+    >
       {reach && (
         <div className={huge ? 'text-5xl font-black leading-none' : 'text-3xl font-black leading-none'}>
           {reach.main}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopCard, StopList } from '../components/StopList'
+import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, nearestOnTrack, withAlong } from '../geo'
 import { openingState } from '../hours'
 import {
@@ -30,6 +31,7 @@ export function RideScreen({
   const [watching, setWatching] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const [fakeGps, setFakeGps] = useState(false)
+  const [selectedStop, setSelectedStop] = useState<Stop | null>(null)
 
   const track = useMemo(() => withAlong(variant.points), [variant.points])
 
@@ -147,7 +149,7 @@ export function RideScreen({
 
       <h2 className="text-2xl font-black m-0 mt-2">Next water ahead</h2>
       {nextWater ? (
-        <StopCard stop={nextWater} fromKm={fromKm} now={now} huge />
+        <StopCard stop={nextWater} fromKm={fromKm} now={now} huge onClick={setSelectedStop} />
       ) : (
         <div className="border-4 border-black bg-[#1d4ed8] text-white p-4">
           <div className="text-3xl font-black">None ahead</div>
@@ -161,7 +163,7 @@ export function RideScreen({
         </div>
       )}
       {groceryCards.map((stop) => (
-        <StopCard key={stop.osmId} stop={stop} fromKm={fromKm} now={now} huge />
+        <StopCard key={stop.osmId} stop={stop} fromKm={fromKm} now={now} huge onClick={setSelectedStop} />
       ))}
 
       <BigButton onClick={() => setShowMap((v) => !v)}>
@@ -175,6 +177,7 @@ export function RideScreen({
           segments={stage.segments}
           user={gps}
           now={now}
+          onStopClick={setSelectedStop}
         />
       )}
 
@@ -190,7 +193,16 @@ export function RideScreen({
         </BigButton>
       </div>
       <h2 className="text-2xl font-black m-0">Upcoming</h2>
-      <StopList stops={variant.stops} filter={filter} fromKm={fromKm} now={now} />
+      <StopList stops={variant.stops} filter={filter} fromKm={fromKm} now={now} onStopClick={setSelectedStop} />
+
+      {selectedStop && (
+        <StopMapModal
+          stop={selectedStop}
+          user={gps}
+          now={now}
+          onClose={() => setSelectedStop(null)}
+        />
+      )}
     </div>
   )
 }
