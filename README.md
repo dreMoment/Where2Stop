@@ -102,8 +102,6 @@ npm run build
 npm run preview
 ```
 
-There is a **LOAD SAMPLE STAGE 1 (PARIS)** button when the race is empty, so you can try fetch + map without your own GPX.
-
 For Strava locally:
 
 ```bash
