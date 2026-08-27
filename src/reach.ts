@@ -1,9 +1,18 @@
-import { formatKm } from './geo'
-import type { Stop, StopType } from './types'
+import {
+  directionToStopDeg,
+  formatKm,
+  type LocatedPoint,
+} from './geo'
+import type { Stop, StopType, TrackPoint } from './types'
 
 export const DETOUR_MAX_M = 3000
 export const GROCERY_LOOKBACK_KM = 3
 export const GPS_ON_TRACK_M = 3000
+
+export type ReachOpts = {
+  track?: LocatedPoint[]
+  user?: TrackPoint | null
+}
 
 export function withinDetour(stop: Stop): boolean {
   return stop.distFromRouteM <= DETOUR_MAX_M
@@ -25,14 +34,26 @@ export function reachKm(stop: Stop, fromKm: number): number {
   return Math.abs(stop.alongKm - fromKm) + stop.distFromRouteM / 1000
 }
 
-export function formatReach(stop: Stop, fromKm: number): { main: string; detail: string; back: boolean } {
+/**
+ * Reach label for ride cards.
+ * `arrowDeg` is the direction to the stop relative to route travel (0 = ahead).
+ */
+export function formatReach(
+  stop: Stop,
+  fromKm: number,
+  opts?: ReachOpts,
+): { main: string; detail: string; arrowDeg: number | null; back: boolean } {
   const back = isBehind(stop, fromKm)
   const along = Math.abs(stop.alongKm - fromKm)
   const total = reachKm(stop, fromKm)
   const main = back ? `${formatKm(total)} BACK` : formatKm(total)
-  const bits = [`${formatKm(along)} along`]
-  if (stop.distFromRouteM >= 80) bits.push(`${stop.distFromRouteM} m off route`)
-  return { main, detail: bits.join(' · '), back }
+  const detail = back ? `${formatKm(along)} back along route` : `${formatKm(along)} ahead along route`
+  const arrowDeg = directionToStopDeg(stop, {
+    track: opts?.track,
+    user: opts?.user,
+    fromKm,
+  })
+  return { main, detail, arrowDeg, back }
 }
 
 export function visibleStops(

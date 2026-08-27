@@ -31,7 +31,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       ? null
       : 'No GPS on this device.',
   )
-  const hours = openingState(stop.openingHours, now)
+  const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const stopColor = stop.type === 'water' ? '#1d4ed8' : '#15803d'
   const user = userProp ?? gpsUser
 
@@ -167,7 +167,8 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
         <p className="text-lg font-black m-0">TAP ANYWHERE TO CLOSE</p>
         <h2 className="text-2xl font-black m-0 leading-tight">{stop.name}</h2>
         <p className="text-lg font-bold m-0">
-          {stop.type === 'water' ? 'WATER' : 'GROCERY'} · {hours.label}
+          {stop.type === 'water' ? 'WATER' : 'GROCERY'}
+          {hours ? ` · ${hours.label}` : ''}
         </p>
         {locating && <p className="text-lg font-semibold m-0">Getting your location…</p>}
         {locError && !user && (

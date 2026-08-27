@@ -13,6 +13,9 @@ import {
 } from '../reach'
 import type { Stage, Stop, StopType, Variant } from '../types'
 
+/** How often ride mode re-reads the device GPS while watching. */
+const GPS_REFRESH_MS = 3000
+
 export function RideScreen({
   stage,
   variant,
@@ -79,15 +82,24 @@ export function RideScreen({
 
   useEffect(() => {
     if (!watching || fakeGps || !navigator.geolocation) return
-    const id = navigator.geolocation.watchPosition(
-      (pos) => {
-        setGps({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-        setGpsError(null)
-      },
-      (err) => setGpsError(err.message || 'GPS failed'),
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
-    )
-    return () => navigator.geolocation.clearWatch(id)
+    const options: PositionOptions = {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 20000,
+    }
+    const refresh = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setGps({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+          setGpsError(null)
+        },
+        (err) => setGpsError(err.message || 'GPS failed'),
+        options,
+      )
+    }
+    refresh()
+    const id = window.setInterval(refresh, GPS_REFRESH_MS)
+    return () => window.clearInterval(id)
   }, [watching, fakeGps])
 
   function toggleGps() {
@@ -149,7 +161,15 @@ export function RideScreen({
 
       <h2 className="text-2xl font-black m-0 mt-2">Next water ahead</h2>
       {nextWater ? (
-        <StopCard stop={nextWater} fromKm={fromKm} now={now} huge onClick={setSelectedStop} />
+        <StopCard
+          stop={nextWater}
+          fromKm={fromKm}
+          now={now}
+          huge
+          track={track}
+          user={gps}
+          onClick={setSelectedStop}
+        />
       ) : (
         <div className="border-4 border-black bg-[#1d4ed8] text-white p-4">
           <div className="text-3xl font-black">None ahead</div>
@@ -163,7 +183,16 @@ export function RideScreen({
         </div>
       )}
       {groceryCards.map((stop) => (
-        <StopCard key={stop.osmId} stop={stop} fromKm={fromKm} now={now} huge onClick={setSelectedStop} />
+        <StopCard
+          key={stop.osmId}
+          stop={stop}
+          fromKm={fromKm}
+          now={now}
+          huge
+          track={track}
+          user={gps}
+          onClick={setSelectedStop}
+        />
       ))}
 
       <BigButton onClick={() => setShowMap((v) => !v)}>
@@ -193,7 +222,15 @@ export function RideScreen({
         </BigButton>
       </div>
       <h2 className="text-2xl font-black m-0">Upcoming</h2>
-      <StopList stops={variant.stops} filter={filter} fromKm={fromKm} now={now} onStopClick={setSelectedStop} />
+      <StopList
+        stops={variant.stops}
+        filter={filter}
+        fromKm={fromKm}
+        now={now}
+        track={track}
+        user={gps}
+        onStopClick={setSelectedStop}
+      />
 
       {selectedStop && (
         <StopMapModal

@@ -28,7 +28,7 @@ Grocery: supermarket, convenience, greengrocer, grocery, general store, bakery, 
 
 A stop is kept if it is within **3 km of the route** (you can detour that far). Ride mode only looks **ahead** on the GPX. Groceries you already passed in the **last 3 km** still count in case you want to turn back.
 
-Each grocery card shows how far it is (along the route + the peel-off). OSM `opening_hours` are shown; shops that are closed right now are greyed out. Fountains with no hours stay active.
+Each stop card shows how far it is along the route, plus an arrow pointing toward the stop relative to the route direction of travel (up = ahead on the route; left/right/back follow from there). When GPS is on, the arrow is from your position. OSM `opening_hours` are shown for shops only; shops that are closed right now are greyed out. Water fountains are always shown as available.
 
 ## Offline PWA
 
