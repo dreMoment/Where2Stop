@@ -1,5 +1,5 @@
-import type { Stop, StopType } from '../types'
-import { formatKm } from '../geo'
+import type { Stop, StopType, TrackPoint } from '../types'
+import { directionToStopDeg, formatKm, type LocatedPoint } from '../geo'
 import { openingState } from '../hours'
 import { formatReach, visibleStops } from '../reach'
 
@@ -8,11 +8,15 @@ export function StopList({
   filter,
   fromKm,
   now,
+  track,
+  user,
 }: {
   stops: Stop[]
   filter: 'all' | StopType
   fromKm?: number
   now?: Date
+  track?: LocatedPoint[]
+  user?: TrackPoint | null
 }) {
   const list = visibleStops(stops, filter, fromKm)
   const clock = now ?? new Date()
@@ -29,7 +33,7 @@ export function StopList({
     <ul className="flex flex-col gap-3">
       {list.map((stop) => (
         <li key={stop.osmId}>
-          <StopCard stop={stop} fromKm={fromKm} now={clock} />
+          <StopCard stop={stop} fromKm={fromKm} now={clock} track={track} user={user} />
         </li>
       ))}
     </ul>
@@ -41,35 +45,50 @@ export function StopCard({
   fromKm,
   now,
   huge = false,
+  track,
+  user,
 }: {
   stop: Stop
   fromKm?: number
   now?: Date
   huge?: boolean
+  track?: LocatedPoint[]
+  user?: TrackPoint | null
 }) {
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const closed = hours?.status === 'closed'
-  const reach = fromKm != null ? formatReach(stop, fromKm) : null
+  const reach = fromKm != null ? formatReach(stop, fromKm, { track, user }) : null
+  const arrowDeg =
+    reach?.arrowDeg ??
+    directionToStopDeg(stop, { track, user, fromKm })
   const palette = closed
     ? 'bg-gray-300 text-gray-600 border-gray-500'
     : stop.type === 'water'
       ? 'bg-[#dbeafe] text-black border-black'
       : 'bg-[#dcfce7] text-black border-black'
+  const arrowSize = huge ? 88 : 56
 
   return (
     <div className={`border-4 px-3 py-3 ${palette}`}>
-      {reach && (
-        <div className={huge ? 'text-5xl font-black leading-none' : 'text-3xl font-black leading-none'}>
-          {reach.main}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          {reach && (
+            <div className={huge ? 'text-5xl font-black leading-none' : 'text-3xl font-black leading-none'}>
+              {reach.main}
+            </div>
+          )}
+          <div className={`${huge ? 'text-2xl' : 'text-2xl'} font-black leading-tight ${reach ? 'mt-2' : ''}`}>
+            {stop.name}
+          </div>
+          <div className="text-lg font-bold mt-1">
+            {stop.type === 'water' ? 'WATER' : 'GROCERY'}
+            {reach ? ` · ${reach.detail}` : ` · ${formatKm(stop.alongKm)} along route`}
+            {closed ? ' · CLOSED' : ''}
+          </div>
         </div>
-      )}
-      <div className={`${huge ? 'text-2xl' : 'text-2xl'} font-black leading-tight ${reach ? 'mt-2' : ''}`}>
-        {stop.name}
-      </div>
-      <div className="text-lg font-bold mt-1">
-        {stop.type === 'water' ? 'WATER' : 'GROCERY'}
-        {reach ? ` · ${reach.detail}` : ` · ${formatKm(stop.alongKm)} along · ${stop.distFromRouteM} m off`}
-        {closed ? ' · CLOSED' : ''}
+        {arrowDeg != null && (
+          <DirectionArrow deg={arrowDeg} size={arrowSize} />
+        )}
       </div>
       {hours && (
         <>
@@ -79,6 +98,28 @@ export function StopCard({
           )}
         </>
       )}
+    </div>
+  )
+}
+
+/** Arrow points up = ahead along the route; rotates clockwise toward the stop. */
+function DirectionArrow({ deg, size }: { deg: number; size: number }) {
+  return (
+    <div
+      className="shrink-0 text-black"
+      style={{ width: size, height: size }}
+      aria-label={`Direction ${Math.round(deg)} degrees from route ahead`}
+      title="Up = ahead on route"
+    >
+      <svg
+        viewBox="0 0 100 100"
+        width={size}
+        height={size}
+        style={{ transform: `rotate(${deg}deg)` }}
+        aria-hidden
+      >
+        <path d="M50 6 L82 52 L62 52 L62 94 L38 94 L38 52 L18 52 Z" fill="currentColor" />
+      </svg>
     </div>
   )
 }

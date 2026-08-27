@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopList } from '../components/StopList'
-import { formatKm } from '../geo'
+import { formatKm, withAlong } from '../geo'
 import type { Stage, StopType, Variant } from '../types'
 
 export function VariantScreen({
@@ -27,6 +27,7 @@ export function VariantScreen({
   const [filter, setFilter] = useState<'all' | StopType>('all')
   const [showMap, setShowMap] = useState(true)
   const [now, setNow] = useState(() => new Date())
+  const track = useMemo(() => withAlong(variant.points), [variant.points])
   const water = variant.stops.filter((s) => s.type === 'water').length
   const grocery = variant.stops.filter((s) => s.type === 'grocery').length
 
@@ -88,7 +89,7 @@ export function VariantScreen({
           No stops yet. Fetch while you have signal. Results stay on this phone.
         </p>
       )}
-      <StopList stops={variant.stops} filter={filter} now={now} />
+      <StopList stops={variant.stops} filter={filter} now={now} track={track} />
     </div>
   )
 }
