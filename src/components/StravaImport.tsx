@@ -29,6 +29,7 @@ export function StravaImportPanel({
   const [configured, setConfigured] = useState(true)
   const [athlete, setAthlete] = useState<StravaAthlete | null>(null)
   const [routes, setRoutes] = useState<StravaRouteSummary[]>([])
+  const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [importingId, setImportingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -38,6 +39,7 @@ export function StravaImportPanel({
     let cancelled = false
     setLoading(true)
     setError(null)
+    setQuery('')
     void (async () => {
       try {
         const session = await fetchStravaSession()
@@ -72,6 +74,11 @@ export function StravaImportPanel({
   if (!open) return null
 
   const title = kind === 'variant' ? 'Import variant from Strava' : 'Import mandatory GPX from Strava'
+  const normalizedQuery = query.trim().toLowerCase()
+  const filteredRoutes =
+    normalizedQuery === ''
+      ? routes
+      : routes.filter((route) => route.name.toLowerCase().includes(normalizedQuery))
 
   async function importRoute(route: StravaRouteSummary) {
     setImportingId(route.id)
@@ -132,6 +139,7 @@ export function StravaImportPanel({
               void logoutStrava().then(() => {
                 setAthlete(null)
                 setRoutes([])
+                setQuery('')
               })
             }}
           >
@@ -146,7 +154,22 @@ export function StravaImportPanel({
         <p className="text-base font-semibold m-0">No saved routes on this Strava account.</p>
       )}
 
-      {routes.map((route) => (
+      {!loading && athlete && routes.length > 0 && (
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search routes by name"
+          className="w-full min-h-14 text-xl font-bold px-3 border-4 border-black bg-white"
+          aria-label="Search Strava routes by name"
+        />
+      )}
+
+      {!loading && athlete && routes.length > 0 && filteredRoutes.length === 0 && (
+        <p className="text-base font-semibold m-0">No routes match “{query.trim()}”.</p>
+      )}
+
+      {filteredRoutes.map((route) => (
         <div key={route.id} className="border-4 border-black bg-white p-3 flex flex-col gap-2">
           <div className="text-xl font-black leading-tight">{route.name}</div>
           <div className="text-base font-semibold">
