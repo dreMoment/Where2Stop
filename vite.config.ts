@@ -124,6 +124,13 @@ export default defineConfig({
           '/api': {
             target: `http://127.0.0.1:${stravaApiPort}`,
             changeOrigin: true,
+            configure(proxy) {
+              proxy.on('proxyReq', (proxyReq, req) => {
+                const host = req.headers.host || '127.0.0.1:4731'
+                proxyReq.setHeader('x-forwarded-host', host)
+                proxyReq.setHeader('x-forwarded-proto', 'http')
+              })
+            },
           },
         }
       : undefined,

@@ -3,44 +3,35 @@
  * Uses the same handlers as Vercel `/api` so OAuth + GPX work on localhost
  * (Strava allows localhost redirect URIs).
  */
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
-import { createRequire } from 'node:module'
 import path from 'node:path'
+import { register } from 'tsx/esm/api'
 
-const require = createRequire(import.meta.url)
 const port = Number(process.env.STRAVA_DEV_API_PORT || 4741)
 
-type Handler = (req: any, res: any) => void | Promise<void>
-
-function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
-  const payload = typeof body === 'string' ? body : JSON.stringify(body)
-  res.writeHead(status, {
-    'Content-Type': typeof body === 'string' ? 'application/gpx+xml; charset=utf-8' : 'application/json; charset=utf-8',
-    'Cache-Control': 'private, no-store',
-    ...headers,
-  })
-  res.end(payload)
-}
-
-function adapt(
-  handler: Handler,
-): (req: IncomingMessage, res: ServerResponse, params?: Record<string, string>) => Promise<void> {
+function adapt(handler) {
   return async (req, res, params = {}) => {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
-    const query: Record<string, string | string[]> = { ...params }
+    const query = { ...params }
     url.searchParams.forEach((value, key) => {
       query[key] = value
     })
 
-    const cookies: string[] = []
+    const cookies = []
+    let headersSent = false
+
+    const flushCookies = () => {
+      if (cookies.length) res.setHeader('Set-Cookie', cookies)
+    }
+
     const vercelRes = {
       statusCode: 200,
-      status(code: number) {
+      status(code) {
         this.statusCode = code
         return this
       },
-      setHeader(name: string, value: string | number | string[]) {
+      setHeader(name, value) {
         if (name.toLowerCase() === 'set-cookie') {
           const list = Array.isArray(value) ? value.map(String) : [String(value)]
           cookies.push(...list)
@@ -49,41 +40,56 @@ function adapt(
         res.setHeader(name, value)
         return this
       },
-      getHeader(name: string) {
+      getHeader(name) {
         if (name.toLowerCase() === 'set-cookie') return cookies.length ? cookies : undefined
         return res.getHeader(name)
       },
-      json(body: unknown) {
-        if (cookies.length) res.setHeader('Set-Cookie', cookies)
-        send(res, this.statusCode, body)
+      json(body) {
+        if (headersSent) return
+        flushCookies()
+        res.statusCode = this.statusCode
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'private, no-store')
+        headersSent = true
+        res.end(JSON.stringify(body))
       },
-      send(body: unknown) {
-        if (cookies.length) res.setHeader('Set-Cookie', cookies)
+      send(body) {
+        if (headersSent) return
+        flushCookies()
+        res.statusCode = this.statusCode
         if (typeof body === 'string') {
           if (!res.getHeader('Content-Type')) {
             res.setHeader('Content-Type', 'text/plain; charset=utf-8')
           }
-          res.statusCode = this.statusCode
+          headersSent = true
           res.end(body)
           return
         }
-        send(res, this.statusCode, body)
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        headersSent = true
+        res.end(JSON.stringify(body))
       },
-      writeHead(code: number, headers?: Record<string, string>) {
+      writeHead(code, headers) {
+        if (headersSent) return this
         this.statusCode = code
         if (headers) {
           for (const [k, v] of Object.entries(headers)) {
-            if (k.toLowerCase() === 'set-cookie') cookies.push(v)
+            if (k.toLowerCase() === 'set-cookie') cookies.push(String(v))
             else res.setHeader(k, v)
           }
         }
-        if (cookies.length) res.setHeader('Set-Cookie', cookies)
+        flushCookies()
+        headersSent = true
         res.writeHead(code)
+        return this
       },
-      end(chunk?: unknown) {
-        if (cookies.length) res.setHeader('Set-Cookie', cookies)
-        res.statusCode = this.statusCode
-        res.end(chunk as any)
+      end(chunk) {
+        if (!headersSent) {
+          flushCookies()
+          res.statusCode = this.statusCode
+          headersSent = true
+        }
+        res.end(chunk)
       },
     }
 
@@ -98,11 +104,10 @@ function adapt(
   }
 }
 
-async function loadHandler(rel: string): Promise<Handler> {
-  // Compile-on-the-fly via tsx register if available; else dynamic import of .ts through tsx
+async function loadHandler(rel) {
   const abs = path.resolve(process.cwd(), rel)
   const mod = await import(pathToFileURL(abs).href)
-  return (mod.default || mod) as Handler
+  return mod.default || mod
 }
 
 async function main() {
@@ -111,16 +116,11 @@ async function main() {
     process.exit(1)
   }
 
-  // Prefer tsx for TypeScript API modules
-  try {
-    require('tsx/cjs/api').register()
-  } catch {
-    console.warn('tsx not found via require; attempting direct import (may fail for .ts)')
-  }
+  register()
 
-  const routes: Array<{ match: RegExp; methods: string[]; handle: ReturnType<typeof adapt> }> = []
+  const routes = []
 
-  const add = async (pattern: string, file: string, methods: string[]) => {
+  const add = async (pattern, file, methods) => {
     const handler = adapt(await loadHandler(file))
     const match = new RegExp(`^${pattern}$`)
     routes.push({ match, methods, handle: handler })
@@ -141,18 +141,27 @@ async function main() {
         const m = pathname.match(route.match)
         if (!m) continue
         if (!route.methods.includes(req.method || 'GET')) {
-          send(res, 405, { error: 'Method not allowed' })
+          if (!res.headersSent) {
+            res.writeHead(405, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ error: 'Method not allowed' }))
+          }
           return
         }
-        const params: Record<string, string> = {}
+        const params = {}
         if (m[1]) params.id = m[1]
         await route.handle(req, res, params)
         return
       }
-      send(res, 404, { error: `No route for ${pathname}` })
+      if (!res.headersSent) {
+        res.writeHead(404, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ error: `No route for ${pathname}` }))
+      }
     } catch (err) {
       console.error(err)
-      send(res, 500, { error: err instanceof Error ? err.message : 'Server error' })
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'Server error' }))
+      }
     }
   }).listen(port, '0.0.0.0', () => {
     console.log(`Strava API listening on http://127.0.0.1:${port}`)

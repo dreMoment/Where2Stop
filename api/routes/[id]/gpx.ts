@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { requireSession, stravaConfigured, stravaFetch } from '../../../../lib/stravaServer'
+import { requireSession, stravaConfigured, stravaFetch } from '../../../lib/stravaServer'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
