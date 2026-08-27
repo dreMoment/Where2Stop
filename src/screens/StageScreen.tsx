@@ -7,6 +7,7 @@ import type { Stage } from '../types'
 
 export function StageScreen({
   stage,
+  importedStravaRouteIds,
   initialStravaKind = null,
   onStravaPanelOpened,
   onBack,
@@ -20,6 +21,7 @@ export function StageScreen({
   onRide,
 }: {
   stage: Stage
+  importedStravaRouteIds: ReadonlySet<string>
   initialStravaKind?: StravaImportKind | null
   onStravaPanelOpened?: () => void
   onBack: () => void
@@ -92,6 +94,7 @@ export function StageScreen({
           stageId={stage.id}
           kind={openStravaKind}
           open
+          importedRouteIds={importedStravaRouteIds}
           onClose={closeStravaPanel}
           onImported={async (file, meta) => {
             const opts = { source: 'strava' as const, stravaRouteId: meta.stravaRouteId }

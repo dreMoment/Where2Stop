@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { clearRace, deleteGpxFile, loadRace, saveGpxFile, saveRace, uid } from './db'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  clearRace,
+  collectedStravaRouteIds,
+  deleteGpxFile,
+  loadRace,
+  saveGpxFile,
+  saveRace,
+  uid,
+} from './db'
 import { downsample, trackDistanceKm } from './geo'
 import { readGpxFile } from './gpx'
 import { fetchStopsAlongTrack } from './overpass'
@@ -230,6 +238,11 @@ export default function App() {
     }
   }
 
+  const importedStravaRouteIds = useMemo(
+    () => (race ? collectedStravaRouteIds(race) : new Set<string>()),
+    [race],
+  )
+
   if (!race) {
     return <p className="p-4 text-2xl font-black">Loading saved race…</p>
   }
@@ -274,6 +287,7 @@ export default function App() {
       {screen.name === 'stage' && stage && (
         <StageScreen
           stage={stage}
+          importedStravaRouteIds={importedStravaRouteIds}
           initialStravaKind={pendingStravaKind}
           onStravaPanelOpened={() => setPendingStravaKind(null)}
           onBack={() => setScreen({ name: 'home' })}

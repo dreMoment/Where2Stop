@@ -15,18 +15,92 @@ function json(res: ServerResponse, status: number, body: unknown) {
 const stravaConfigured = Boolean(
   process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET,
 )
+const stravaUiMock = process.env.STRAVA_UI_MOCK === '1'
 const stravaApiPort = process.env.STRAVA_DEV_API_PORT || '4741'
+
+const MOCK_ROUTES = [
+  {
+    id: '1001',
+    name: 'Alpine Ridge Loop',
+    description: 'Mock Strava route for UI testing',
+    distanceKm: 42.5,
+    elevationGainM: 890,
+    estimatedSeconds: 9000,
+    isPrivate: false,
+    updatedAt: '2026-08-01T12:00:00Z',
+    source: 'strava' as const,
+  },
+  {
+    id: '1002',
+    name: 'Coastal Gravel',
+    description: '',
+    distanceKm: 68.2,
+    elevationGainM: 420,
+    estimatedSeconds: 12000,
+    isPrivate: true,
+    updatedAt: '2026-08-10T08:00:00Z',
+    source: 'strava' as const,
+  },
+  {
+    id: '1003',
+    name: 'Night Stage Shortcut',
+    description: 'Short connector',
+    distanceKm: 12.1,
+    elevationGainM: 95,
+    estimatedSeconds: 2400,
+    isPrivate: false,
+    updatedAt: '2026-08-20T18:00:00Z',
+    source: 'strava' as const,
+  },
+]
+
+const MOCK_GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="race-stops-mock">
+  <trk><name>Mock Route</name><trkseg>
+    <trkpt lat="46.5" lon="6.5"><ele>400</ele></trkpt>
+    <trkpt lat="46.51" lon="6.52"><ele>420</ele></trkpt>
+    <trkpt lat="46.52" lon="6.54"><ele>410</ele></trkpt>
+  </trkseg></trk>
+</gpx>`
 
 /** Keep Vite from serving /api/*.ts as browser modules during `npm run dev`. */
 function stravaApiDevStub(): Plugin {
   return {
     name: 'strava-api-dev-stub',
     configureServer(server) {
-      if (stravaConfigured) return
+      if (stravaConfigured && !stravaUiMock) return
 
       server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = req.url?.split('?')[0] || ''
         if (!url.startsWith('/api/')) return next()
+
+        if (stravaUiMock) {
+          if (url === '/api/auth/session' && req.method === 'GET') {
+            json(res, 200, {
+              authenticated: true,
+              configured: true,
+              athlete: { id: 1, firstname: 'Mock', lastname: 'Athlete' },
+            })
+            return
+          }
+          if (url === '/api/auth/logout' && req.method === 'POST') {
+            json(res, 200, { ok: true })
+            return
+          }
+          if (url === '/api/routes' && req.method === 'GET') {
+            // Artificial delay so the UI can show cached routes + "Updating…".
+            setTimeout(() => json(res, 200, { routes: MOCK_ROUTES }), 1200)
+            return
+          }
+          const gpxMatch = url.match(/^\/api\/routes\/(\d+)\/gpx$/)
+          if (gpxMatch && req.method === 'GET') {
+            res.statusCode = 200
+            res.setHeader('Content-Type', 'application/gpx+xml; charset=utf-8')
+            res.setHeader('Cache-Control', 'private, no-store')
+            res.end(MOCK_GPX)
+            return
+          }
+        }
 
         if (url === '/api/auth/session' && req.method === 'GET') {
           json(res, 200, { authenticated: false, configured: false, athlete: null })
