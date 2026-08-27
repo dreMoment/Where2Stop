@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { SESSION_COOKIE, clearCookie } from '../../lib/stravaServer'
+import { SESSION_COOKIE, clearCookie } from '../../lib/stravaServer.js'
 
 export default function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {

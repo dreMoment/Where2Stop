@@ -3,7 +3,7 @@ import {
   readSession,
   refreshSessionIfNeeded,
   stravaConfigured,
-} from '../../lib/stravaServer'
+} from '../../lib/stravaServer.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
