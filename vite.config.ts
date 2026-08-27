@@ -12,21 +12,24 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body))
 }
 
+const stravaConfigured = Boolean(
+  process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET,
+)
+const stravaApiPort = process.env.STRAVA_DEV_API_PORT || '4741'
+
 /** Keep Vite from serving /api/*.ts as browser modules during `npm run dev`. */
 function stravaApiDevStub(): Plugin {
   return {
     name: 'strava-api-dev-stub',
     configureServer(server) {
+      if (stravaConfigured) return
+
       server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = req.url?.split('?')[0] || ''
         if (!url.startsWith('/api/')) return next()
 
-        const configured = Boolean(
-          process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET,
-        )
-
         if (url === '/api/auth/session' && req.method === 'GET') {
-          json(res, 200, { authenticated: false, configured, athlete: null })
+          json(res, 200, { authenticated: false, configured: false, athlete: null })
           return
         }
         if (url === '/api/auth/logout' && req.method === 'POST') {
@@ -36,28 +39,24 @@ function stravaApiDevStub(): Plugin {
         if (url === '/api/auth/strava' && req.method === 'GET') {
           json(res, 503, {
             error:
-              'Strava OAuth needs `vercel dev` (or a deployed preview) with STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET.',
+              'Strava OAuth needs STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET in the agent env, then `npm run dev:full`.',
           })
           return
         }
         if (url === '/api/routes' && req.method === 'GET') {
-          json(res, configured ? 401 : 503, {
-            error: configured
-              ? 'Connect Strava to load your routes.'
-              : 'Strava is not configured. Use vercel dev with env vars, or a deployed preview.',
+          json(res, 503, {
+            error: 'Strava is not configured in this environment.',
           })
           return
         }
         if (/^\/api\/routes\/\d+\/gpx$/.test(url) && req.method === 'GET') {
-          json(res, configured ? 401 : 503, {
-            error: configured
-              ? 'Connect Strava to download GPX.'
-              : 'Strava is not configured on this dev server.',
+          json(res, 503, {
+            error: 'Strava is not configured on this dev server.',
           })
           return
         }
 
-        json(res, 404, { error: `No local stub for ${url}. Use vercel dev for full Strava API.` })
+        json(res, 404, { error: `No local stub for ${url}.` })
       })
     },
   }
@@ -120,6 +119,14 @@ export default defineConfig({
     port: 4731,
     strictPort: true,
     allowedHosts: true,
+    proxy: stravaConfigured
+      ? {
+          '/api': {
+            target: `http://127.0.0.1:${stravaApiPort}`,
+            changeOrigin: true,
+          },
+        }
+      : undefined,
   },
   preview: {
     host: '0.0.0.0',
