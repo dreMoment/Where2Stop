@@ -29,35 +29,3 @@ select {
   background: transparent !important;
   border: none !important;
 }
-
-.you-pulse-dot,
-.you-pulse-ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
-  border-radius: 50%;
-  background: #facc15;
-}
-
-.you-pulse-dot {
-  border: 3px solid #111;
-  box-sizing: border-box;
-}
-
-.you-pulse-ring {
-  animation: you-pulse 1.6s ease-out infinite;
-}
-
-@keyframes you-pulse {
-  0% {
-    transform: scale(1);
-    opacity: 0.65;
-  }
-  100% {
-    transform: scale(3.4);
-    opacity: 0;
-  }
-}
