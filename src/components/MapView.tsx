@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { openingState } from '../hours'
+import { youPulseMarker } from '../leafletYou'
 import type { MandatorySegment, Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -82,7 +83,7 @@ export function MapView({ points, stops, segments = [], user, className, now, on
       if (onStopClick) {
         marker.on('click', () => onStopClick(stop))
         marker.bindPopup(
-          `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along<br/>${escapeHtml(hours.label)}<br/><em>Tap for route map</em>`,
+          `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along<br/>${escapeHtml(hours.label)}<br/><em>Tap for map</em>`,
         )
       } else {
         marker.bindPopup(
@@ -94,15 +95,7 @@ export function MapView({ points, stops, segments = [], user, className, now, on
     }
 
     if (user) {
-      L.circleMarker([user.lat, user.lon], {
-        radius: 10,
-        color: '#111',
-        weight: 3,
-        fillColor: '#facc15',
-        fillOpacity: 1,
-      })
-        .bindPopup('You')
-        .addTo(group)
+      youPulseMarker(user.lat, user.lon).addTo(group)
       bounds.extend([user.lat, user.lon])
     }
 

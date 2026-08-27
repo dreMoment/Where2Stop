@@ -198,6 +198,7 @@ export function RideScreen({
       {selectedStop && (
         <StopMapModal
           stop={selectedStop}
+          points={variant.points}
           user={gps}
           now={now}
           onClose={() => setSelectedStop(null)}

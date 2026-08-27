@@ -99,7 +99,12 @@ export function VariantScreen({
       <StopList stops={variant.stops} filter={filter} now={now} onStopClick={setSelectedStop} />
 
       {selectedStop && (
-        <StopMapModal stop={selectedStop} now={now} onClose={() => setSelectedStop(null)} />
+        <StopMapModal
+          stop={selectedStop}
+          points={variant.points}
+          now={now}
+          onClose={() => setSelectedStop(null)}
+        />
       )}
     </div>
   )
