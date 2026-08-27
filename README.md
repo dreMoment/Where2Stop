@@ -56,13 +56,25 @@ After that it keeps working with no signal. Stops live on the phone.
 
 ### Deploy to Vercel (lasting public URL)
 
+Production is **https://race-stops.vercel.app**. Pushes to `main` deploy there via GitHub Actions (`.github/workflows/deploy-vercel.yml`).
+
+One-time setup — add these **GitHub Actions secrets** on the repo (`Settings → Secrets and variables → Actions`):
+
+| Secret | Where to get it |
+| --- | --- |
+| `VERCEL_TOKEN` | [Vercel account tokens](https://vercel.com/account/tokens) — create a token |
+| `VERCEL_ORG_ID` | Vercel project **Settings → General**, or `.vercel/project.json` `orgId` after `npx vercel link` |
+| `VERCEL_PROJECT_ID` | Same page, or `.vercel/project.json` `projectId` |
+
+After the secrets exist, merge to `main` (or run the **Deploy production to Vercel** workflow by hand). Open the production URL on the phone and install as above.
+
+Manual deploy still works:
+
 ```bash
 npm install
 npx vercel login
 npx vercel --prod
 ```
-
-Vercel detects Vite. Production URL is `https://….vercel.app`. Open that on the phone and install as above.
 
 ## Run locally
 
