@@ -5,7 +5,7 @@ import {
   clientId,
   setCookie,
   stravaConfigured,
-} from '../../lib/stravaServer'
+} from '../../lib/stravaServer.js'
 
 export default function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
