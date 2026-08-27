@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { coversSegment } from '../geo'
 import type { Race } from '../types'
@@ -19,6 +20,7 @@ export function HomeScreen({
   onReset: () => void
   loadingSample: boolean
 }) {
+  const [showHowTo, setShowHowTo] = useState(false)
   const hasAnyTrack = race.stages.some((s) => s.variants.length > 0)
   const rideStage =
     race.stages.find((s) => s.activeVariantId && s.variants.length > 0) ??
@@ -27,10 +29,6 @@ export function HomeScreen({
   return (
     <div className="flex flex-col gap-3 p-3 pb-10">
       <h1 className="text-4xl font-black leading-none m-0">Race stops</h1>
-      <p className="text-lg font-semibold m-0">
-        4 stages. Upload GPX variants, pull water and grocery from OpenStreetMap,
-        then ride offline.
-      </p>
       <p className={`text-xl font-black m-0 ${online ? 'text-green-800' : 'text-red-800'}`}>
         {online ? 'ONLINE — fetch stops now' : 'OFFLINE — using saved data'}
       </p>
@@ -75,12 +73,23 @@ export function HomeScreen({
         <BigButton onClick={onReset}>ERASE ALL LOCAL DATA</BigButton>
       )}
 
-      <ol className="text-base font-semibold pl-5 m-0 flex flex-col gap-2">
-        <li>At home with signal: upload each stage GPX (and extra variants).</li>
-        <li>Open a variant and tap FETCH STOPS. That saves fountains and shops locally.</li>
-        <li>When a mandatory segment arrives, upload it on the stage page and pick a covering variant.</li>
-        <li>Install this app on your phone, then ride with no signal. Lists work offline.</li>
-      </ol>
+      <button
+        type="button"
+        className="self-start text-sm font-semibold underline m-0 p-0 bg-transparent border-0 cursor-pointer"
+        onClick={() => setShowHowTo((v) => !v)}
+        aria-expanded={showHowTo}
+      >
+        {showHowTo ? 'Hide how to' : 'How to'}
+      </button>
+
+      {showHowTo && (
+        <ol className="text-base font-semibold pl-5 m-0 flex flex-col gap-2">
+          <li>At home with signal: upload each stage GPX (and extra variants).</li>
+          <li>Open a variant and tap FETCH STOPS. That saves fountains and shops locally.</li>
+          <li>When a mandatory segment arrives, upload it on the stage page and pick a covering variant.</li>
+          <li>Install this app on your phone, then ride with no signal. Lists work offline.</li>
+        </ol>
+      )}
     </div>
   )
 }
