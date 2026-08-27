@@ -1,10 +1,70 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.statusCode = status
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Cache-Control', 'private, no-store')
+  res.end(JSON.stringify(body))
+}
+
+const stravaConfigured = Boolean(
+  process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET,
+)
+const stravaApiPort = process.env.STRAVA_DEV_API_PORT || '4741'
+
+/** Keep Vite from serving /api/*.ts as browser modules during `npm run dev`. */
+function stravaApiDevStub(): Plugin {
+  return {
+    name: 'strava-api-dev-stub',
+    configureServer(server) {
+      if (stravaConfigured) return
+
+      server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+        const url = req.url?.split('?')[0] || ''
+        if (!url.startsWith('/api/')) return next()
+
+        if (url === '/api/auth/session' && req.method === 'GET') {
+          json(res, 200, { authenticated: false, configured: false, athlete: null })
+          return
+        }
+        if (url === '/api/auth/logout' && req.method === 'POST') {
+          json(res, 200, { ok: true })
+          return
+        }
+        if (url === '/api/auth/strava' && req.method === 'GET') {
+          json(res, 503, {
+            error:
+              'Strava OAuth needs STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET in the agent env, then `npm run dev:full`.',
+          })
+          return
+        }
+        if (url === '/api/routes' && req.method === 'GET') {
+          json(res, 503, {
+            error: 'Strava is not configured in this environment.',
+          })
+          return
+        }
+        if (/^\/api\/routes\/\d+\/gpx$/.test(url) && req.method === 'GET') {
+          json(res, 503, {
+            error: 'Strava is not configured on this dev server.',
+          })
+          return
+        }
+
+        json(res, 404, { error: `No local stub for ${url}.` })
+      })
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
+    stravaApiDevStub(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -33,6 +93,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,gpx,json,woff2}'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/tile\.openstreetmap\.org\/.*/i,
@@ -58,6 +119,21 @@ export default defineConfig({
     port: 4731,
     strictPort: true,
     allowedHosts: true,
+    proxy: stravaConfigured
+      ? {
+          '/api': {
+            target: `http://127.0.0.1:${stravaApiPort}`,
+            changeOrigin: true,
+            configure(proxy) {
+              proxy.on('proxyReq', (proxyReq, req) => {
+                const host = req.headers.host || '127.0.0.1:4731'
+                proxyReq.setHeader('x-forwarded-host', host)
+                proxyReq.setHeader('x-forwarded-proto', 'http')
+              })
+            },
+          },
+        }
+      : undefined,
   },
   preview: {
     host: '0.0.0.0',
