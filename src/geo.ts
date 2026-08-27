@@ -75,6 +75,16 @@ export function formatCompass(deg: number): string {
   return dirs[Math.round(deg / 45) % 8]!
 }
 
+/** Travel heading of the track at `index`, degrees clockwise from north. */
+export function trackHeadingDeg(track: LocatedPoint[], index: number): number {
+  if (track.length < 2) return 0
+  const i = Math.max(0, Math.min(index, track.length - 1))
+  const a = i === 0 ? track[0]! : track[i - 1]!
+  const b = i >= track.length - 1 ? track[i]! : track[i + 1]!
+  if (a.lat === b.lat && a.lon === b.lon) return 0
+  return bearingDeg(a, b)
+}
+
 /**
  * Which side of the track travel direction the point lies on.
  * Cross product of route tangent × vector to point: positive = left.
@@ -105,6 +115,60 @@ export function sideOfTrack(
     alongKm: snap.alongKm,
     index: snap.index,
   }
+}
+
+/**
+ * Direction to a point relative to route travel (0 = ahead along route, 90 = right).
+ * Uses GPS when present, otherwise the along-track position or the point's snap on the route.
+ */
+export function directionToStopDeg(
+  target: TrackPoint,
+  opts: {
+    track?: LocatedPoint[]
+    user?: TrackPoint | null
+    fromKm?: number
+  },
+): number | null {
+  const track = opts.track
+  if (!track || track.length < 2) {
+    if (opts.user) return bearingDeg(opts.user, target)
+    return null
+  }
+
+  let origin: TrackPoint
+  let headingIdx: number
+
+  if (opts.user) {
+    const snap = nearestOnTrack(track, opts.user.lat, opts.user.lon)
+    origin = opts.user
+    headingIdx = snap.index
+  } else if (opts.fromKm != null) {
+    headingIdx = nearestAlongIndex(track, opts.fromKm)
+    origin = track[headingIdx]!
+  } else {
+    const snap = nearestOnTrack(track, target.lat, target.lon)
+    origin = track[snap.index]!
+    headingIdx = snap.index
+  }
+
+  if (haversineM(origin, target) < 8) return null
+
+  const heading = trackHeadingDeg(track, headingIdx)
+  const toTarget = bearingDeg(origin, target)
+  return ((toTarget - heading) + 360) % 360
+}
+
+function nearestAlongIndex(track: LocatedPoint[], fromKm: number): number {
+  let best = 0
+  let bestD = Infinity
+  for (let i = 0; i < track.length; i++) {
+    const d = Math.abs(track[i]!.alongKm - fromKm)
+    if (d < bestD) {
+      bestD = d
+      best = i
+    }
+  }
+  return best
 }
 
 export function coversSegment(

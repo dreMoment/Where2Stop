@@ -1,9 +1,6 @@
 import {
-  bearingDeg,
-  formatCompass,
+  directionToStopDeg,
   formatKm,
-  haversineM,
-  sideOfTrack,
   type LocatedPoint,
 } from './geo'
 import type { Stop, StopType, TrackPoint } from './types'
@@ -37,44 +34,26 @@ export function reachKm(stop: Stop, fromKm: number): number {
   return Math.abs(stop.alongKm - fromKm) + stop.distFromRouteM / 1000
 }
 
-/** Route offset: left/right of travel, or plain metres off. */
-export function formatRouteError(stop: Stop, track?: LocatedPoint[]): string {
-  if (track && track.length > 0) {
-    const side = sideOfTrack(track, stop.lat, stop.lon)
-    const dist = Math.round(side.distM)
-    if (side.side === 'on' || dist < 40) {
-      return dist < 15 ? 'on route' : `${dist} m off route`
-    }
-    return `${dist} m ${side.side.toUpperCase()} of route`
-  }
-  if (stop.distFromRouteM < 15) return 'on route'
-  return `${stop.distFromRouteM} m off route`
-}
-
-/** Crow-fly from GPS to the stop. */
-export function formatFromYou(stop: Stop, user: TrackPoint): string {
-  const d = haversineM(user, stop)
-  const compass = formatCompass(bearingDeg(user, stop))
-  return `${formatKm(d / 1000)} ${compass} from you`
-}
-
 /**
  * Reach label for ride cards.
- * `error` is where the stop sits vs the route (and vs you when GPS is on).
+ * `arrowDeg` is the direction to the stop relative to route travel (0 = ahead).
  */
 export function formatReach(
   stop: Stop,
   fromKm: number,
   opts?: ReachOpts,
-): { main: string; detail: string; error: string; back: boolean } {
+): { main: string; detail: string; arrowDeg: number | null; back: boolean } {
   const back = isBehind(stop, fromKm)
   const along = Math.abs(stop.alongKm - fromKm)
   const total = reachKm(stop, fromKm)
   const main = back ? `${formatKm(total)} BACK` : formatKm(total)
   const detail = back ? `${formatKm(along)} back along route` : `${formatKm(along)} ahead along route`
-  const bits = [formatRouteError(stop, opts?.track)]
-  if (opts?.user) bits.push(formatFromYou(stop, opts.user))
-  return { main, detail, error: bits.join(' · '), back }
+  const arrowDeg = directionToStopDeg(stop, {
+    track: opts?.track,
+    user: opts?.user,
+    fromKm,
+  })
+  return { main, detail, arrowDeg, back }
 }
 
 export function visibleStops(
