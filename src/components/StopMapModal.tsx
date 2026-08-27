@@ -5,7 +5,6 @@ import { haversineM, nearestOnTrack, withAlong } from '../geo'
 import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
 import type { Stop, TrackPoint } from '../types'
-import { BigButton } from './BigButton'
 
 type Props = {
   stop: Stop
@@ -71,16 +70,19 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     overlayRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
     const onResize = () => map.invalidateSize()
+    const onMapClick = () => onClose()
+    map.on('click', onMapClick)
     window.addEventListener('resize', onResize)
     setTimeout(onResize, 50)
     return () => {
       window.removeEventListener('resize', onResize)
+      map.off('click', onMapClick)
       map.remove()
       mapRef.current = null
       overlayRef.current = null
       youRef.current = null
     }
-  }, [])
+  }, [onClose])
 
   useEffect(() => {
     const map = mapRef.current
@@ -149,13 +151,20 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-white"
+      className="fixed inset-0 z-50 flex flex-col bg-white cursor-pointer"
       role="dialog"
       aria-modal="true"
-      aria-label={`Map of ${stop.name}`}
+      aria-label={`Map of ${stop.name}. Tap anywhere to close.`}
+      onClick={onClose}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onClose()
+        }
+      }}
     >
-      <div className="flex flex-col gap-2 p-3 border-b-4 border-black shrink-0">
-        <BigButton onClick={onClose}>← CLOSE MAP</BigButton>
+      <div className="flex flex-col gap-2 p-3 border-b-4 border-black shrink-0 pointer-events-none">
+        <p className="text-lg font-black m-0">TAP ANYWHERE TO CLOSE</p>
         <h2 className="text-2xl font-black m-0 leading-tight">{stop.name}</h2>
         <p className="text-lg font-bold m-0">
           {stop.type === 'water' ? 'WATER' : 'GROCERY'} · {hours.label}
