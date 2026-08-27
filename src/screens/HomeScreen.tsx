@@ -84,9 +84,9 @@ export function HomeScreen({
 
       {showHowTo && (
         <ol className="text-base font-semibold pl-5 m-0 flex flex-col gap-2">
-          <li>At home with signal: upload each stage GPX (and extra variants).</li>
+          <li>At home with signal: upload each stage GPX, or import a saved Strava route (saved on the phone for offline).</li>
           <li>Open a variant and tap FETCH STOPS. That saves fountains and shops locally.</li>
-          <li>When a mandatory segment arrives, upload it on the stage page and pick a covering variant.</li>
+          <li>When a mandatory segment arrives, upload it on the stage page (or pull from Strava) and pick a covering variant.</li>
           <li>Install this app on your phone, then ride with no signal. Lists work offline.</li>
         </ol>
       )}
