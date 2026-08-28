@@ -70,7 +70,7 @@ export function VariantScreen({
       <BigButton onClick={() => setShowMap((v) => !v)}>
         {showMap ? 'HIDE MAP' : 'SHOW MAP'}
       </BigButton>
-      {showMap && (
+      {showMap && !selectedStop && (
         <MapView
           points={variant.points}
           stops={variant.stops}

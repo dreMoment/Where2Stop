@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { haversineM, nearestOnTrack, withAlong } from '../geo'
@@ -15,6 +15,16 @@ type Props = {
 }
 
 const FAR_M = 50_000
+/** Ignore close taps for this long after open (avoids ghost clicks from the opening tap). */
+const OPEN_GRACE_MS = 400
+
+function scheduleMapResize(map: L.Map) {
+  map.invalidateSize()
+  requestAnimationFrame(() => {
+    map.invalidateSize()
+    window.setTimeout(() => map.invalidateSize(), 150)
+  })
+}
 
 export function StopMapModal({ stop, points, user: userProp, now, onClose }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -22,6 +32,14 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   const overlayRef = useRef<L.LayerGroup | null>(null)
   const youRef = useRef<L.Marker | null>(null)
   const fittedForUserRef = useRef(false)
+  const onCloseRef = useRef(onClose)
+  const openedAtRef = useRef(Date.now())
+  onCloseRef.current = onClose
+
+  const requestClose = useCallback(() => {
+    if (Date.now() - openedAtRef.current < OPEN_GRACE_MS) return
+    onCloseRef.current()
+  }, [])
   const [gpsUser, setGpsUser] = useState<{ lat: number; lon: number } | null>(null)
   const [locating, setLocating] = useState(
     () => userProp == null && typeof navigator !== 'undefined' && !!navigator.geolocation,
@@ -62,27 +80,58 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   useEffect(() => {
     const el = wrapRef.current
     if (!el || mapRef.current) return
-    const map = L.map(el, { zoomControl: true, attributionControl: true })
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap',
-    }).addTo(map)
-    overlayRef.current = L.layerGroup().addTo(map)
-    mapRef.current = map
-    const onResize = () => map.invalidateSize()
-    const onMapClick = () => onClose()
-    map.on('click', onMapClick)
-    window.addEventListener('resize', onResize)
-    setTimeout(onResize, 50)
+
+    let cancelled = false
+    let resizeObserver: ResizeObserver | null = null
+    let map: L.Map | null = null
+    let onMapClick: (() => void) | null = null
+
+    const init = () => {
+      if (cancelled || mapRef.current) return
+      const { width, height } = el.getBoundingClientRect()
+      if (width === 0 || height === 0) {
+        requestAnimationFrame(init)
+        return
+      }
+
+      map = L.map(el, { zoomControl: true, attributionControl: true })
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap',
+      }).addTo(map)
+      overlayRef.current = L.layerGroup().addTo(map)
+      mapRef.current = map
+
+      onMapClick = () => {
+        if (Date.now() - openedAtRef.current < OPEN_GRACE_MS) return
+        onCloseRef.current()
+      }
+      map.on('click', onMapClick)
+
+      resizeObserver = new ResizeObserver(() => {
+        if (!mapRef.current) return
+        window.requestAnimationFrame(() => {
+          if (mapRef.current) mapRef.current.invalidateSize()
+        })
+      })
+      resizeObserver.observe(el)
+      scheduleMapResize(map)
+    }
+
+    init()
+
     return () => {
-      window.removeEventListener('resize', onResize)
-      map.off('click', onMapClick)
-      map.remove()
+      cancelled = true
+      resizeObserver?.disconnect()
+      if (map && onMapClick) {
+        map.off('click', onMapClick)
+        map.remove()
+      }
       mapRef.current = null
       overlayRef.current = null
       youRef.current = null
     }
-  }, [onClose])
+  }, [])
 
   useEffect(() => {
     const map = mapRef.current
@@ -114,7 +163,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       .openPopup()
 
     fitContext(map, points, stop, null)
-    setTimeout(() => map.invalidateSize(), 50)
+    scheduleMapResize(map)
   }, [stop, points, stopColor])
 
   useEffect(() => {
@@ -137,29 +186,29 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     if (!fittedForUserRef.current) {
       fitContext(map, points, stop, user)
       fittedForUserRef.current = true
-      setTimeout(() => map.invalidateSize(), 50)
+      scheduleMapResize(map)
     }
   }, [user, points, stop])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') requestClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [requestClose])
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-white cursor-pointer"
+      className="fixed inset-0 z-[2000] flex flex-col bg-white cursor-pointer"
       role="dialog"
       aria-modal="true"
       aria-label={`Map of ${stop.name}. Tap anywhere to close.`}
-      onClick={onClose}
+      onClick={requestClose}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          onClose()
+          requestClose()
         }
       }}
     >
@@ -170,17 +219,22 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
           {stop.type === 'water' ? 'WATER' : 'GROCERY'}
           {hours ? ` · ${hours.label}` : ''}
         </p>
-        {locating && <p className="text-lg font-semibold m-0">Getting your location…</p>}
+        {locating && <p className="text-lg font-semibold m-0 min-h-[1.75rem]">Getting your location…</p>}
         {locError && !user && (
-          <p className="text-lg font-bold text-red-800 m-0">{locError}</p>
+          <p className="text-lg font-bold text-red-800 m-0 min-h-[1.75rem]">{locError}</p>
         )}
         {!user && !locating && (
-          <p className="text-lg font-semibold m-0">
+          <p className="text-lg font-semibold m-0 min-h-[1.75rem]">
             Enable GPS to see your location on the route.
           </p>
         )}
       </div>
-      <div ref={wrapRef} className="flex-1 min-h-0 w-full" />
+      <div
+        ref={wrapRef}
+        className="flex-1 min-h-0 w-full"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      />
     </div>
   )
 }

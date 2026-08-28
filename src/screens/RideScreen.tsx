@@ -275,7 +275,7 @@ export function RideScreen({
       <BigButton onClick={() => setShowMap((v) => !v)}>
         {showMap ? 'HIDE MAP' : 'SHOW MAP'}
       </BigButton>
-      {showMap && (
+      {showMap && !selectedStop && (
         <MapView
           className="h-72 w-full border-4 border-black"
           points={variant.points}
