@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { haversineM, nearestOnTrack, withAlong } from '../geo'
@@ -15,6 +15,8 @@ type Props = {
 }
 
 const FAR_M = 50_000
+/** Ignore close taps for this long after open (avoids ghost clicks from the opening tap). */
+const OPEN_GRACE_MS = 400
 
 export function StopMapModal({ stop, points, user: userProp, now, onClose }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -22,6 +24,14 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   const overlayRef = useRef<L.LayerGroup | null>(null)
   const youRef = useRef<L.Marker | null>(null)
   const fittedForUserRef = useRef(false)
+  const onCloseRef = useRef(onClose)
+  const openedAtRef = useRef(Date.now())
+  onCloseRef.current = onClose
+
+  const requestClose = useCallback(() => {
+    if (Date.now() - openedAtRef.current < OPEN_GRACE_MS) return
+    onCloseRef.current()
+  }, [])
   const [gpsUser, setGpsUser] = useState<{ lat: number; lon: number } | null>(null)
   const [locating, setLocating] = useState(
     () => userProp == null && typeof navigator !== 'undefined' && !!navigator.geolocation,
@@ -70,7 +80,10 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     overlayRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
     const onResize = () => map.invalidateSize()
-    const onMapClick = () => onClose()
+    const onMapClick = () => {
+      if (Date.now() - openedAtRef.current < OPEN_GRACE_MS) return
+      onCloseRef.current()
+    }
     map.on('click', onMapClick)
     window.addEventListener('resize', onResize)
     setTimeout(onResize, 50)
@@ -82,7 +95,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       overlayRef.current = null
       youRef.current = null
     }
-  }, [onClose])
+  }, [])
 
   useEffect(() => {
     const map = mapRef.current
@@ -143,11 +156,11 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') requestClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [requestClose])
 
   return (
     <div
@@ -155,11 +168,11 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       role="dialog"
       aria-modal="true"
       aria-label={`Map of ${stop.name}. Tap anywhere to close.`}
-      onClick={onClose}
+      onClick={requestClose}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          onClose()
+          requestClose()
         }
       }}
     >
@@ -180,7 +193,12 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
           </p>
         )}
       </div>
-      <div ref={wrapRef} className="flex-1 min-h-0 w-full" />
+      <div
+        ref={wrapRef}
+        className="flex-1 min-h-0 w-full"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      />
     </div>
   )
 }
