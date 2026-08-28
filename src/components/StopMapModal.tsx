@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { haversineM, nearestOnTrack, withAlong } from '../geo'
@@ -15,31 +15,40 @@ type Props = {
 }
 
 const FAR_M = 50_000
-/** Ignore close taps for this long after open (avoids ghost clicks from the opening tap). */
 const OPEN_GRACE_MS = 400
 
-function scheduleMapResize(map: L.Map) {
-  map.invalidateSize()
-  requestAnimationFrame(() => {
-    map.invalidateSize()
-    window.setTimeout(() => map.invalidateSize(), 150)
+function refreshMap(map: L.Map) {
+  const size = map.getSize()
+  if (size.x <= 0 || size.y <= 0) return
+  map.invalidateSize({ animate: false, pan: false })
+  map.eachLayer((layer) => {
+    if (layer instanceof L.TileLayer) layer.redraw()
   })
 }
 
+function scheduleMapRefresh(map: L.Map) {
+  refreshMap(map)
+  requestAnimationFrame(() => refreshMap(map))
+  window.setTimeout(() => refreshMap(map), 300)
+}
+
 export function StopMapModal({ stop, points, user: userProp, now, onClose }: Props) {
+  const headerRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const overlayRef = useRef<L.LayerGroup | null>(null)
   const youRef = useRef<L.Marker | null>(null)
-  const fittedForUserRef = useRef(false)
   const onCloseRef = useRef(onClose)
   const openedAtRef = useRef(Date.now())
+  const contextRef = useRef({ stop, points, user: userProp ?? null as { lat: number; lon: number } | null })
   onCloseRef.current = onClose
 
   const requestClose = useCallback(() => {
     if (Date.now() - openedAtRef.current < OPEN_GRACE_MS) return
     onCloseRef.current()
   }, [])
+
+  const [headerPx, setHeaderPx] = useState(0)
   const [gpsUser, setGpsUser] = useState<{ lat: number; lon: number } | null>(null)
   const [locating, setLocating] = useState(
     () => userProp == null && typeof navigator !== 'undefined' && !!navigator.geolocation,
@@ -49,9 +58,85 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       ? null
       : 'No GPS on this device.',
   )
+
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const stopColor = stop.type === 'water' ? '#1d4ed8' : '#15803d'
   const user = userProp ?? gpsUser
+  contextRef.current = { stop, points, user }
+
+  const statusLine =
+    locating
+      ? 'Getting your location…'
+      : locError && !user
+        ? locError
+        : !user
+          ? 'Enable GPS to see your location on the route.'
+          : null
+
+  const drawMap = useCallback(() => {
+    const map = mapRef.current
+    const overlay = overlayRef.current
+    if (!map || !overlay) return
+
+    const { stop: s, points: pts, user: u } = contextRef.current
+    const color = s.type === 'water' ? '#1d4ed8' : '#15803d'
+
+    overlay.clearLayers()
+
+    if (pts.length >= 2) {
+      L.polyline(
+        pts.map((p) => [p.lat, p.lon] as [number, number]),
+        { color: '#111', weight: 6 },
+      ).addTo(overlay)
+    }
+
+    const marker = L.circleMarker([s.lat, s.lon], {
+      radius: 16,
+      color: '#111',
+      weight: 4,
+      fillColor: color,
+      fillOpacity: 1,
+    })
+      .bindPopup(
+        `<b>${escapeHtml(s.name)}</b><br/>${s.type === 'water' ? 'WATER' : 'GROCERY'}`,
+        { autoClose: false, closeOnClick: false },
+      )
+      .addTo(overlay)
+
+    if (u) {
+      if (youRef.current) {
+        youRef.current.setLatLng([u.lat, u.lon])
+      } else {
+        youRef.current = youPulseMarker(u.lat, u.lon).addTo(map)
+      }
+    } else {
+      youRef.current?.remove()
+      youRef.current = null
+    }
+
+    fitContext(map, pts, s, u)
+    scheduleMapRefresh(map)
+    window.setTimeout(() => marker.openPopup(), 0)
+  }, [])
+
+  const drawMapRef = useRef(drawMap)
+  drawMapRef.current = drawMap
+
+  useLayoutEffect(() => {
+    const sync = () => {
+      const next = headerRef.current?.offsetHeight ?? 0
+      setHeaderPx(next)
+      if (mapRef.current) scheduleMapRefresh(mapRef.current)
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    if (headerRef.current) observer.observe(headerRef.current)
+    window.addEventListener('resize', sync)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', sync)
+    }
+  }, [statusLine, stop.name, hours?.label])
 
   useEffect(() => {
     if (userProp) return
@@ -89,15 +174,22 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     const init = () => {
       if (cancelled || mapRef.current) return
       const { width, height } = el.getBoundingClientRect()
-      if (width === 0 || height === 0) {
+      if (width < 32 || height < 120) {
         requestAnimationFrame(init)
         return
       }
 
-      map = L.map(el, { zoomControl: true, attributionControl: true })
+      map = L.map(el, {
+        zoomControl: true,
+        attributionControl: true,
+        fadeAnimation: false,
+        zoomAnimation: false,
+      })
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap',
+        updateWhenIdle: false,
+        keepBuffer: 4,
       }).addTo(map)
       overlayRef.current = L.layerGroup().addTo(map)
       mapRef.current = map
@@ -109,13 +201,13 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       map.on('click', onMapClick)
 
       resizeObserver = new ResizeObserver(() => {
-        if (!mapRef.current) return
-        window.requestAnimationFrame(() => {
-          if (mapRef.current) mapRef.current.invalidateSize()
-        })
+        if (mapRef.current) scheduleMapRefresh(mapRef.current)
       })
       resizeObserver.observe(el)
-      scheduleMapResize(map)
+
+      const { stop: s } = contextRef.current
+      map.setView([s.lat, s.lon], 15, { animate: false })
+      drawMapRef.current()
     }
 
     init()
@@ -134,61 +226,8 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   }, [])
 
   useEffect(() => {
-    const map = mapRef.current
-    const overlay = overlayRef.current
-    if (!map || !overlay) return
-
-    overlay.clearLayers()
-    fittedForUserRef.current = false
-
-    if (points.length >= 2) {
-      L.polyline(
-        points.map((p) => [p.lat, p.lon] as [number, number]),
-        { color: '#111', weight: 6 },
-      ).addTo(overlay)
-    }
-
-    L.circleMarker([stop.lat, stop.lon], {
-      radius: 16,
-      color: '#111',
-      weight: 4,
-      fillColor: stopColor,
-      fillOpacity: 1,
-    })
-      .bindPopup(
-        `<b>${escapeHtml(stop.name)}</b><br/>${stop.type === 'water' ? 'WATER' : 'GROCERY'}`,
-        { autoClose: false, closeOnClick: false },
-      )
-      .addTo(overlay)
-      .openPopup()
-
-    fitContext(map, points, stop, null)
-    scheduleMapResize(map)
-  }, [stop, points, stopColor])
-
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-
-    if (!user) {
-      youRef.current?.remove()
-      youRef.current = null
-      return
-    }
-
-    if (youRef.current) {
-      youRef.current.setLatLng([user.lat, user.lon])
-    } else {
-      const marker = youPulseMarker(user.lat, user.lon).addTo(map)
-      youRef.current = marker
-    }
-
-    if (!fittedForUserRef.current) {
-      fitContext(map, points, stop, user)
-      fittedForUserRef.current = true
-      scheduleMapResize(map)
-    }
-  }, [user, points, stop])
+    drawMapRef.current()
+  }, [stop, points, stopColor, user])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -200,7 +239,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
 
   return (
     <div
-      className="fixed inset-0 z-[2000] flex flex-col bg-white cursor-pointer"
+      className="fixed inset-0 z-[2000] bg-white cursor-pointer"
       role="dialog"
       aria-modal="true"
       aria-label={`Map of ${stop.name}. Tap anywhere to close.`}
@@ -212,26 +251,29 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
         }
       }}
     >
-      <div className="flex flex-col gap-2 p-3 border-b-4 border-black shrink-0 pointer-events-none">
+      <div
+        ref={headerRef}
+        className="absolute top-0 left-0 right-0 flex flex-col gap-2 p-3 border-b-4 border-black pointer-events-none bg-white"
+      >
         <p className="text-lg font-black m-0">TAP ANYWHERE TO CLOSE</p>
         <h2 className="text-2xl font-black m-0 leading-tight">{stop.name}</h2>
         <p className="text-lg font-bold m-0">
           {stop.type === 'water' ? 'WATER' : 'GROCERY'}
           {hours ? ` · ${hours.label}` : ''}
         </p>
-        {locating && <p className="text-lg font-semibold m-0 min-h-[1.75rem]">Getting your location…</p>}
-        {locError && !user && (
-          <p className="text-lg font-bold text-red-800 m-0 min-h-[1.75rem]">{locError}</p>
-        )}
-        {!user && !locating && (
-          <p className="text-lg font-semibold m-0 min-h-[1.75rem]">
-            Enable GPS to see your location on the route.
-          </p>
-        )}
+        <p
+          className={`text-lg font-semibold m-0 min-h-[1.75rem] ${
+            locError && !user ? 'font-bold text-red-800' : ''
+          }`}
+          aria-live="polite"
+        >
+          {statusLine ?? '\u00a0'}
+        </p>
       </div>
       <div
         ref={wrapRef}
-        className="flex-1 min-h-0 w-full"
+        className="absolute left-0 right-0 bottom-0 bg-[#ddd]"
+        style={{ top: headerPx > 0 ? headerPx : '11rem' }}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       />
@@ -265,9 +307,9 @@ function fitContext(
   }
 
   if (bounds.isValid()) {
-    map.fitBounds(bounds.pad(0.2))
+    map.fitBounds(bounds.pad(0.2), { animate: false })
   } else {
-    map.setView([stop.lat, stop.lon], 15)
+    map.setView([stop.lat, stop.lon], 15, { animate: false })
   }
 }
 
