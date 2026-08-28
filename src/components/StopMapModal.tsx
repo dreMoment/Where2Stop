@@ -109,7 +109,10 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       map.on('click', onMapClick)
 
       resizeObserver = new ResizeObserver(() => {
-        if (mapRef.current) scheduleMapResize(mapRef.current)
+        if (!mapRef.current) return
+        window.requestAnimationFrame(() => {
+          if (mapRef.current) mapRef.current.invalidateSize()
+        })
       })
       resizeObserver.observe(el)
       scheduleMapResize(map)
@@ -197,7 +200,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-white cursor-pointer"
+      className="fixed inset-0 z-[2000] flex flex-col bg-white cursor-pointer"
       role="dialog"
       aria-modal="true"
       aria-label={`Map of ${stop.name}. Tap anywhere to close.`}
