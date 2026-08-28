@@ -9,7 +9,7 @@ Offline phone app for a self-supported ultra. Upload stage GPX files (or import 
 3. Open the map once on wifi so map tiles get cached for the bits you look at.
 4. Install the app on the phone (Add to Home Screen).
 5. During the race, if a mandatory segment GPX arrives, upload it on that stage (or pull it from Strava). Variants that cover it show **MATCH**. Set the matching one active.
-6. Tap **RIDE**. Start GPS. Next water is the next fountain **ahead**. Next groceries show distance ahead (plus any shop in the last 3 km). Closed shops are grey. If you drift more than **250 m** off the GPX, the phone vibrates, beeps, and shows **OFF ROUTE** (mute if you meant to peel off).
+6. Tap **RIDE**. Start GPS. Next water and next groceries show up to **3** stops **ahead**. Upcoming also lists water and grocery stops from the **last 3 km** in case you want to turn back. Closed shops are grey. If you drift more than **250 m** off the GPX, the phone vibrates, beeps, and shows **OFF ROUTE** (mute if you meant to peel off).
 
 ## What you can upload
 
@@ -42,7 +42,7 @@ Stops come from **OpenStreetMap**. The app tries the Overpass API first, then fa
 Water: `drinking_water`, `water_point`, `water_tap`, drinking fountains.
 Grocery: supermarket, convenience, greengrocer, grocery, general store, bakery, butcher.
 
-A stop is kept if it is within **3 km of the route** (you can detour that far). Ride mode only looks **ahead** on the GPX. Groceries you already passed in the **last 3 km** still count in case you want to turn back.
+A stop is kept if it is within **3 km of the route** (you can detour that far). Ride mode shows up to **3** next water and grocery stops **ahead** on the GPX. Upcoming also includes water and grocery stops you already passed in the **last 3 km** in case you want to turn back.
 
 Each stop card shows how far it is along the route, plus an arrow pointing toward the stop relative to the route direction of travel (up = ahead on the route; left/right/back follow from there). When GPS is on, the arrow is from your position. OSM `opening_hours` are shown for shops only; shops that are closed right now are greyed out. Water fountains are always shown as available.
 

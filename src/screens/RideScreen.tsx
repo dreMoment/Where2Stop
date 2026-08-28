@@ -4,7 +4,6 @@ import { MapView } from '../components/MapView'
 import { StopCard, StopList } from '../components/StopList'
 import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, nearestOnTrack, withAlong } from '../geo'
-import { openingState } from '../hours'
 import {
   beepOffRoute,
   ensureNotifyPermission,
@@ -15,9 +14,7 @@ import {
 import {
   GPS_ON_TRACK_M,
   OFF_ROUTE_M,
-  groceriesInWindow,
-  isBehind,
-  nextAhead,
+  nextAheadN,
 } from '../reach'
 import type { Stage, Stop, StopType, Variant } from '../types'
 
@@ -27,6 +24,8 @@ const GPS_REFRESH_MS = 3000
 const OFF_ROUTE_CONFIRM = 1
 /** Re-alert while still off route (vibrate + beep + notification). */
 const OFF_ROUTE_REALERT_MS = 20000
+/** Hero cards: next water / grocery candidates ahead on the route. */
+const NEXT_AHEAD_COUNT = 3
 
 export function RideScreen({
   stage,
@@ -67,17 +66,8 @@ export function RideScreen({
   const offRoute = Boolean(watching && along && along.distM > OFF_ROUTE_M)
 
   const fromKm = along ? along.alongKm : 0
-  const nextWater = nextAhead(variant.stops, 'water', fromKm)
-  const groceries = groceriesInWindow(variant.stops, fromKm)
-  const nextOpenGrocery =
-    groceries.find((s) => !isBehind(s, fromKm) && openingState(s.openingHours, now).status !== 'closed') ??
-    groceries.find((s) => openingState(s.openingHours, now).status !== 'closed')
-  const groceryCards = uniqueStops([
-    groceries.find((s) => isBehind(s, fromKm)),
-    groceries.find((s) => !isBehind(s, fromKm)),
-    nextOpenGrocery,
-    ...groceries.filter((s) => !isBehind(s, fromKm)).slice(1, 3),
-  ]).slice(0, 4)
+  const nextWaters = nextAheadN(variant.stops, 'water', fromKm, NEXT_AHEAD_COUNT)
+  const nextGroceries = nextAheadN(variant.stops, 'grocery', fromKm, NEXT_AHEAD_COUNT)
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30000)
@@ -245,9 +235,15 @@ export function RideScreen({
       )}
 
       <h2 className="text-2xl font-black m-0 mt-2">Next water ahead</h2>
-      {nextWater ? (
+      {nextWaters.length === 0 && (
+        <div className="border-4 border-black bg-[#1d4ed8] text-white p-4">
+          <div className="text-3xl font-black">None ahead</div>
+        </div>
+      )}
+      {nextWaters.map((stop) => (
         <StopCard
-          stop={nextWater}
+          key={stop.osmId}
+          stop={stop}
           fromKm={fromKm}
           now={now}
           huge
@@ -255,19 +251,15 @@ export function RideScreen({
           user={gps}
           onClick={setSelectedStop}
         />
-      ) : (
-        <div className="border-4 border-black bg-[#1d4ed8] text-white p-4">
+      ))}
+
+      <h2 className="text-2xl font-black m-0 mt-2">Next grocery stores</h2>
+      {nextGroceries.length === 0 && (
+        <div className="border-4 border-black bg-[#15803d] text-white p-4">
           <div className="text-3xl font-black">None ahead</div>
         </div>
       )}
-
-      <h2 className="text-2xl font-black m-0 mt-2">Next grocery stores</h2>
-      {groceryCards.length === 0 && (
-        <div className="border-4 border-black bg-[#15803d] text-white p-4">
-          <div className="text-3xl font-black">None ahead or in last 3 km</div>
-        </div>
-      )}
-      {groceryCards.map((stop) => (
+      {nextGroceries.map((stop) => (
         <StopCard
           key={stop.osmId}
           stop={stop}
@@ -328,15 +320,4 @@ export function RideScreen({
       )}
     </div>
   )
-}
-
-function uniqueStops(stops: Array<Stop | undefined>): Stop[] {
-  const out: Stop[] = []
-  const seen = new Set<string>()
-  for (const s of stops) {
-    if (!s || seen.has(s.osmId)) continue
-    seen.add(s.osmId)
-    out.push(s)
-  }
-  return out
 }
