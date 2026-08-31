@@ -18,7 +18,7 @@ Offline phone app for a self-supported ultra. Upload stage GPX files (or import 
 - Multiple files at once.
 - **From Strava** — on a stage page, tap **FROM STRAVA**, connect once, pick a saved route. The app downloads the GPX via Strava `export_gpx`, parses it, and stores both the track points and the raw GPX XML in IndexedDB so you can ride offline afterward.
 
-The race is 4 stages (section 1→2, 2→3, 3→4, 4→5). Rename a stage by editing the title on its page.
+The race is 5 stages (section 1→2, 2→3, 3→4, 4→5, 5→6). Rename a stage by editing the title on its page.
 
 ## Strava setup
 

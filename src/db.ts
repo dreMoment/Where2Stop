@@ -38,16 +38,31 @@ function gpxKey(id: string): string {
   return `gpx:${id}`
 }
 
-export function emptyRace(): Race {
-  const stages: Stage[] = [1, 2, 3, 4].map((number) => ({
+const STAGE_NUMBERS = [1, 2, 3, 4, 5] as const
+
+function makeStage(number: number): Stage {
+  return {
     id: `stage-${number}`,
     number,
     name: `Stage ${number}`,
     activeVariantId: null,
     variants: [],
     segments: [],
-  }))
-  return { stages }
+  }
+}
+
+export function emptyRace(): Race {
+  return { stages: STAGE_NUMBERS.map(makeStage) }
+}
+
+function migrateRace(race: Race): Race {
+  const byNumber = new Map(race.stages.map((stage) => [stage.number, stage]))
+  return { stages: STAGE_NUMBERS.map((number) => byNumber.get(number) ?? makeStage(number)) }
+}
+
+function raceNeedsMigration(race: Race): boolean {
+  const numbers = new Set(race.stages.map((stage) => stage.number))
+  return STAGE_NUMBERS.some((number) => !numbers.has(number))
 }
 
 export async function loadRace(): Promise<Race> {
@@ -55,7 +70,10 @@ export async function loadRace(): Promise<Race> {
   if (!stored || typeof stored !== 'object') return emptyRace()
   const race = stored as Race
   if (!Array.isArray(race.stages) || race.stages.length === 0) return emptyRace()
-  return race
+  if (!raceNeedsMigration(race)) return race
+  const migrated = migrateRace(race)
+  await saveRace(migrated)
+  return migrated
 }
 
 export async function saveRace(race: Race): Promise<void> {
