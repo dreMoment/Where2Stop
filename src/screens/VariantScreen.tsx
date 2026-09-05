@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopList } from '../components/StopList'
+import { StopFilters, type StopFilter } from '../components/StopFilters'
 import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, withAlong } from '../geo'
-import type { Stage, Stop, StopType, Variant } from '../types'
+import type { Stage, Stop, Variant } from '../types'
 
 export function VariantScreen({
   stage,
@@ -25,7 +26,7 @@ export function VariantScreen({
   onFetch: () => void
   onActivate: () => void
 }) {
-  const [filter, setFilter] = useState<'all' | StopType>('all')
+  const [filter, setFilter] = useState<StopFilter>('all')
   const [showMap, setShowMap] = useState(true)
   const [now, setNow] = useState(() => new Date())
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null)
@@ -80,17 +81,7 @@ export function VariantScreen({
         />
       )}
 
-      <div className="grid grid-cols-3 gap-2">
-        <BigButton className="min-h-14 text-lg px-2" tone={filter === 'all' ? 'dark' : 'plain'} onClick={() => setFilter('all')}>
-          ALL
-        </BigButton>
-        <BigButton className="min-h-14 text-lg px-2" tone={filter === 'water' ? 'water' : 'plain'} onClick={() => setFilter('water')}>
-          WATER
-        </BigButton>
-        <BigButton className="min-h-14 text-lg px-2" tone={filter === 'grocery' ? 'grocery' : 'plain'} onClick={() => setFilter('grocery')}>
-          GROCERY
-        </BigButton>
-      </div>
+      <StopFilters value={filter} onChange={setFilter} />
 
       {variant.stops.length === 0 && !variant.fetchedAt && (
         <p className="text-lg font-semibold">

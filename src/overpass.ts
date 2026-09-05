@@ -17,6 +17,8 @@ const OVERPASS_ENDPOINTS = [
 
 const WATER_MAX_M = 3000
 const GROCERY_MAX_M = 3000
+const OVERPASS_TIMEOUT_MS = 65_000
+const OSM_MAP_TIMEOUT_MS = 30_000
 
 type OsmEl = {
   type: string
@@ -118,11 +120,11 @@ async function postOverpass(query: string): Promise<OsmEl[]> {
   for (const url of OVERPASS_ENDPOINTS) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const res = await fetch(url, {
+        const res = await fetchWithTimeout(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
           body: `data=${encodeURIComponent(query)}`,
-        })
+        }, OVERPASS_TIMEOUT_MS)
         if (res.status === 429 || res.status === 502 || res.status === 504) {
           lastError = new Error(`Overpass busy (${res.status})`)
           await sleep(800 * (attempt + 1))
@@ -148,12 +150,12 @@ async function fetchViaOverpass(
 ): Promise<Stop[]> {
   const boxes = chunkBboxes(track, 22, 3200)
   const elements: OsmEl[] = []
+  onProgress?.(0, boxes.length)
   for (let i = 0; i < boxes.length; i++) {
-    onProgress?.(i, boxes.length)
     elements.push(...(await postOverpass(queryForBox(boxes[i]!))))
+    onProgress?.(i + 1, boxes.length)
     if (i < boxes.length - 1) await sleep(400)
   }
-  onProgress?.(boxes.length, boxes.length)
   return toStops(track, elements)
 }
 
@@ -173,14 +175,15 @@ async function fetchViaOsmMap(
 ): Promise<Stop[]> {
   const boxes = chunkBboxes(track, 1.2, 3000)
   const elements: OsmEl[] = []
+  onProgress?.(0, boxes.length)
   for (let i = 0; i < boxes.length; i++) {
-    onProgress?.(i, boxes.length)
     const box = boxes[i]!
     const url = `https://api.openstreetmap.org/api/0.6/map?bbox=${box.w},${box.s},${box.e},${box.n}`
-    const res = await fetch(url)
+    const res = await fetchWithTimeout(url, undefined, OSM_MAP_TIMEOUT_MS)
     if (!res.ok) throw new Error(`OSM map HTTP ${res.status}`)
     const xml = await res.text()
     const doc = new DOMParser().parseFromString(xml, 'application/xml')
+    if (doc.querySelector('parsererror')) throw new Error('OSM map returned invalid XML')
     const nodes = new Map<string, { lat: number; lon: number }>()
     doc.querySelectorAll('node').forEach((node) => {
       const id = node.getAttribute('id')
@@ -216,9 +219,9 @@ async function fetchViaOsmMap(
         tags: tagsFromOsmXml(way),
       })
     })
+    onProgress?.(i + 1, boxes.length)
     if (i < boxes.length - 1) await sleep(700)
   }
-  onProgress?.(boxes.length, boxes.length)
   return toStops(track, elements)
 }
 
@@ -229,15 +232,41 @@ export async function fetchStopsAlongTrack(
   const track = withAlong(downsample(points, 20))
   try {
     return await fetchViaOverpass(track, onProgress)
-  } catch (overpassErr) {
+  } catch (overpassError) {
     if (trackDistanceKm(points) > 80) {
-      throw overpassErr instanceof Error
-        ? overpassErr
+      throw overpassError instanceof Error
+        ? overpassError
         : new Error('OpenStreetMap Overpass is busy. Retry when you have signal.')
     }
-    onProgress?.(0, 1)
-    return await fetchViaOsmMap(track, onProgress)
+    try {
+      return await fetchViaOsmMap(track, onProgress)
+    } catch (fallbackError) {
+      const overpassMessage = errorMessage(overpassError)
+      const fallbackMessage = errorMessage(fallbackError)
+      throw new Error(
+        `Could not fetch stops. Overpass: ${overpassMessage}. OSM fallback: ${fallbackMessage}.`,
+      )
+    }
   }
+}
+
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(input, { ...init, signal: controller.signal })
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof DOMException && error.name === 'AbortError') return 'request timed out'
+  return error instanceof Error ? error.message : 'unknown error'
 }
 
 function sleep(ms: number): Promise<void> {

@@ -1,4 +1,4 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node'
+import type { ApiRequest, ApiResponse } from '../../lib/http.js'
 import {
   OAUTH_STATE_COOKIE,
   callbackUrl,
@@ -7,8 +7,9 @@ import {
   stravaConfigured,
 } from '../../lib/stravaServer.js'
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
+export default function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET')
     res.status(405).json({ error: 'Method not allowed' })
     return
   }

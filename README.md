@@ -102,6 +102,15 @@ npm run build
 npm run preview
 ```
 
+Before committing changes, run the full local quality gate:
+
+```bash
+npm run check
+```
+
+This treats lint warnings as failures, runs the focused Vitest regression suite, type-checks both
+the browser app and every Vercel API module, and creates the production PWA build.
+
 For Strava locally:
 
 ```bash
@@ -121,5 +130,8 @@ npx vercel dev --listen 4731
 | Strava | Vercel serverless `/api` (OAuth cookie session + route list + `export_gpx`) |
 | Offline | `vite-plugin-pwa` / Workbox |
 | Hosting | Vercel (static app + API routes) |
+
+Shared Strava response types live in `shared/`, race-data normalization is isolated in
+`src/race.ts`, and pure route/GPX/hours behavior is covered under `tests/`.
 
 If Overpass is busy, wait and fetch again; already-saved stops stay put.

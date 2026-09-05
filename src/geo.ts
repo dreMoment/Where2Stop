@@ -46,17 +46,39 @@ export function nearestOnTrack(
   lat: number,
   lon: number,
 ): { index: number; distM: number; alongKm: number } {
-  let bestI = 0
-  let bestD = Infinity
-  const q = { lat, lon }
-  for (let i = 0; i < track.length; i++) {
-    const d = haversineM(q, track[i]!)
-    if (d < bestD) {
-      bestD = d
-      bestI = i
+  if (track.length === 0) return { index: 0, distM: Infinity, alongKm: 0 }
+  if (track.length === 1) {
+    return { index: 0, distM: haversineM({ lat, lon }, track[0]!), alongKm: track[0]!.alongKm }
+  }
+
+  let bestIndex = 0
+  let bestDistM = Infinity
+  let bestAlongKm = 0
+
+  for (let i = 0; i < track.length - 1; i++) {
+    const a = track[i]!
+    const b = track[i + 1]!
+    const refLat = ((a.lat + b.lat + lat) / 3) * (Math.PI / 180)
+    const lonScale = Math.max(0.01, Math.cos(refLat))
+    const bx = (b.lon - a.lon) * lonScale
+    const by = b.lat - a.lat
+    const qx = (lon - a.lon) * lonScale
+    const qy = lat - a.lat
+    const lengthSq = bx * bx + by * by
+    const fraction = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, (qx * bx + qy * by) / lengthSq))
+    const projected = {
+      lat: a.lat + (b.lat - a.lat) * fraction,
+      lon: a.lon + (b.lon - a.lon) * fraction,
+    }
+    const distM = haversineM({ lat, lon }, projected)
+    if (distM < bestDistM) {
+      bestDistM = distM
+      bestIndex = i
+      bestAlongKm = a.alongKm + (haversineM(a, b) * fraction) / 1000
     }
   }
-  return { index: bestI, distM: bestD, alongKm: track[bestI]?.alongKm ?? 0 }
+
+  return { index: bestIndex, distM: bestDistM, alongKm: bestAlongKm }
 }
 
 /** Initial bearing from `from` to `to`, degrees clockwise from north. */
@@ -78,9 +100,9 @@ export function formatCompass(deg: number): string {
 /** Travel heading of the track at `index`, degrees clockwise from north. */
 export function trackHeadingDeg(track: LocatedPoint[], index: number): number {
   if (track.length < 2) return 0
-  const i = Math.max(0, Math.min(index, track.length - 1))
-  const a = i === 0 ? track[0]! : track[i - 1]!
-  const b = i >= track.length - 1 ? track[i]! : track[i + 1]!
+  const i = Math.max(0, Math.min(index, track.length - 2))
+  const a = track[i]!
+  const b = track[i + 1]!
   if (a.lat === b.lat && a.lon === b.lon) return 0
   return bearingDeg(a, b)
 }
@@ -143,12 +165,14 @@ export function directionToStopDeg(
     origin = opts.user
     headingIdx = snap.index
   } else if (opts.fromKm != null) {
-    headingIdx = nearestAlongIndex(track, opts.fromKm)
-    origin = track[headingIdx]!
+    const located = pointAtAlong(track, opts.fromKm)
+    headingIdx = located.index
+    origin = located.point
   } else {
     const snap = nearestOnTrack(track, target.lat, target.lon)
-    origin = track[snap.index]!
-    headingIdx = snap.index
+    const located = pointAtAlong(track, snap.alongKm)
+    origin = located.point
+    headingIdx = located.index
   }
 
   if (haversineM(origin, target) < 8) return null
@@ -158,17 +182,29 @@ export function directionToStopDeg(
   return ((toTarget - heading) + 360) % 360
 }
 
-function nearestAlongIndex(track: LocatedPoint[], fromKm: number): number {
-  let best = 0
-  let bestD = Infinity
-  for (let i = 0; i < track.length; i++) {
-    const d = Math.abs(track[i]!.alongKm - fromKm)
-    if (d < bestD) {
-      bestD = d
-      best = i
-    }
+function pointAtAlong(
+  track: LocatedPoint[],
+  alongKm: number,
+): { point: TrackPoint; index: number } {
+  let low = 0
+  let high = track.length - 1
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    if (track[mid]!.alongKm < alongKm) low = mid + 1
+    else high = mid
   }
-  return best
+  const index = Math.max(0, Math.min(low - (low > 0 ? 1 : 0), track.length - 2))
+  const before = track[index]!
+  const after = track[index + 1]!
+  const span = after.alongKm - before.alongKm
+  const fraction = span <= 0 ? 0 : Math.max(0, Math.min(1, (alongKm - before.alongKm) / span))
+  return {
+    index,
+    point: {
+      lat: before.lat + (after.lat - before.lat) * fraction,
+      lon: before.lon + (after.lon - before.lon) * fraction,
+    },
+  }
 }
 
 export function coversSegment(

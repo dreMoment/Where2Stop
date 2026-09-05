@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import { haversineM, nearestOnTrack, withAlong } from '../geo'
 import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
+import { escapeHtml, osmTileLayer } from '../map'
 import type { Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -33,18 +34,22 @@ function scheduleMapRefresh(map: L.Map) {
 }
 
 export function StopMapModal({ stop, points, user: userProp, now, onClose }: Props) {
+  const dialogRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const overlayRef = useRef<L.LayerGroup | null>(null)
   const youRef = useRef<L.Marker | null>(null)
   const onCloseRef = useRef(onClose)
-  const openedAtRef = useRef(Date.now())
-  const contextRef = useRef({ stop, points, user: userProp ?? null as { lat: number; lon: number } | null })
-  onCloseRef.current = onClose
+  const openedAtRef = useRef(0)
+  const contextRef = useRef<{
+    stop: Stop
+    points: TrackPoint[]
+    user: { lat: number; lon: number } | null
+  }>({ stop, points, user: userProp ?? null })
 
   const requestClose = useCallback(() => {
-    if (Date.now() - openedAtRef.current < OPEN_GRACE_MS) return
+    if (performance.now() - openedAtRef.current < OPEN_GRACE_MS) return
     onCloseRef.current()
   }, [])
 
@@ -60,9 +65,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   )
 
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
-  const stopColor = stop.type === 'water' ? '#1d4ed8' : '#15803d'
   const user = userProp ?? gpsUser
-  contextRef.current = { stop, points, user }
 
   const statusLine =
     locating
@@ -119,8 +122,15 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     window.setTimeout(() => marker.openPopup(), 0)
   }, [])
 
-  const drawMapRef = useRef(drawMap)
-  drawMapRef.current = drawMap
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose
+    contextRef.current = { stop, points, user }
+  }, [onClose, points, stop, user])
+
+  useLayoutEffect(() => {
+    openedAtRef.current = performance.now()
+    dialogRef.current?.focus({ preventScroll: true })
+  }, [])
 
   useLayoutEffect(() => {
     const sync = () => {
@@ -185,9 +195,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
         fadeAnimation: false,
         zoomAnimation: false,
       })
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap',
+      osmTileLayer({
         updateWhenIdle: false,
         keepBuffer: 4,
       }).addTo(map)
@@ -195,8 +203,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       mapRef.current = map
 
       onMapClick = () => {
-        if (Date.now() - openedAtRef.current < OPEN_GRACE_MS) return
-        onCloseRef.current()
+        requestClose()
       }
       map.on('click', onMapClick)
 
@@ -207,7 +214,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
 
       const { stop: s } = contextRef.current
       map.setView([s.lat, s.lon], 15, { animate: false })
-      drawMapRef.current()
+      drawMap()
     }
 
     init()
@@ -223,11 +230,11 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       overlayRef.current = null
       youRef.current = null
     }
-  }, [])
+  }, [drawMap, requestClose])
 
   useEffect(() => {
-    drawMapRef.current()
-  }, [stop, points, stopColor, user])
+    drawMap()
+  }, [drawMap, stop, points, user])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -239,8 +246,10 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[2000] bg-white cursor-pointer"
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-label={`Map of ${stop.name}. Tap anywhere to close.`}
       onClick={requestClose}
@@ -311,12 +320,4 @@ function fitContext(
   } else {
     map.setView([stop.lat, stop.lon], 15, { animate: false })
   }
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
 }

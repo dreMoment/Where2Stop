@@ -1,8 +1,9 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node'
+import type { ApiRequest, ApiResponse } from '../../lib/http.js'
 import { SESSION_COOKIE, clearCookie } from '../../lib/stravaServer.js'
 
-export default function handler(req: VercelRequest, res: VercelResponse) {
+export default function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST')
     res.status(405).json({ error: 'Method not allowed' })
     return
   }

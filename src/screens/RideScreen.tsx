@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BigButton } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopCard, StopList } from '../components/StopList'
+import { StopFilters, type StopFilter } from '../components/StopFilters'
 import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, nearestOnTrack, withAlong } from '../geo'
 import {
@@ -16,7 +17,7 @@ import {
   OFF_ROUTE_M,
   nextAheadN,
 } from '../reach'
-import type { Stage, Stop, StopType, Variant } from '../types'
+import type { Stage, Stop, Variant } from '../types'
 
 /** How often ride mode re-reads the device GPS while watching. */
 const GPS_REFRESH_MS = 3000
@@ -38,7 +39,7 @@ export function RideScreen({
   onBack: () => void
   onChangeVariant: (variantId: string) => void
 }) {
-  const [filter, setFilter] = useState<'all' | StopType>('all')
+  const [filter, setFilter] = useState<StopFilter>('all')
   const [showMap, setShowMap] = useState(false)
   const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null)
   const [gpsError, setGpsError] = useState<string | null>(null)
@@ -287,17 +288,7 @@ export function RideScreen({
         />
       )}
 
-      <div className="grid grid-cols-3 gap-2">
-        <BigButton className="min-h-14 text-lg px-2" tone={filter === 'all' ? 'dark' : 'plain'} onClick={() => setFilter('all')}>
-          ALL
-        </BigButton>
-        <BigButton className="min-h-14 text-lg px-2" tone={filter === 'water' ? 'water' : 'plain'} onClick={() => setFilter('water')}>
-          WATER
-        </BigButton>
-        <BigButton className="min-h-14 text-lg px-2" tone={filter === 'grocery' ? 'grocery' : 'plain'} onClick={() => setFilter('grocery')}>
-          GROCERY
-        </BigButton>
-      </div>
+      <StopFilters value={filter} onChange={setFilter} />
       <h2 className="text-2xl font-black m-0">Upcoming</h2>
       <StopList
         stops={variant.stops}

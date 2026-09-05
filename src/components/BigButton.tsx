@@ -39,12 +39,12 @@ export function FileButton({
 }: {
   accept: string
   multiple?: boolean
-  onFiles: (files: File[]) => void
+  onFiles: (files: File[]) => void | Promise<void>
   tone?: Tone
   children: ReactNode
 }) {
   return (
-    <label className={`block w-full min-h-16 px-4 py-4 text-left text-xl font-bold border-4 ${tones[tone]}`}>
+    <label className={`block w-full min-h-16 px-4 py-4 text-left text-xl font-bold border-4 cursor-pointer ${tones[tone]}`}>
       <input
         type="file"
         accept={accept}
@@ -53,7 +53,7 @@ export function FileButton({
         onChange={(e) => {
           const list = e.target.files
           if (!list || list.length === 0) return
-          onFiles(Array.from(list))
+          void Promise.resolve(onFiles(Array.from(list))).catch(() => undefined)
           e.target.value = ''
         }}
       />

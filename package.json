@@ -8,11 +8,13 @@
     "dev:strava": "node scripts/strava-dev-server.mjs",
     "dev:full": "concurrently -k -n api,web -c orange,cyan \"npm:dev:strava\" \"npm:dev\"",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "check": "npm run lint && npm run test && npm run build",
+    "lint": "oxlint --deny-warnings",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@vercel/node": "^8.1.2",
     "idb": "^8.0.3",
     "leaflet": "^1.9.4",
     "react": "^19.2.8",
@@ -26,11 +28,13 @@
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
     "concurrently": "^10.0.5",
+    "jsdom": "^30.0.1",
     "oxlint": "^1.79.0",
     "tailwindcss": "^4.1.12",
     "tsx": "^4.23.12",
     "typescript": "~6.0.2",
     "vite": "^8.2.2",
-    "vite-plugin-pwa": "^1.1.0"
+    "vite-plugin-pwa": "^1.1.0",
+    "vitest": "^5.0.0"
   }
 }

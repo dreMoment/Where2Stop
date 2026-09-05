@@ -93,7 +93,6 @@ export function StageScreen({
         <StravaImportPanel
           stageId={stage.id}
           kind={openStravaKind}
-          open
           importedRouteIds={importedStravaRouteIds}
           onClose={closeStravaPanel}
           onImported={async (file, meta) => {

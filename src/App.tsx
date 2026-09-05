@@ -1,54 +1,39 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  clearRace,
-  collectedStravaRouteIds,
-  deleteGpxFile,
-  loadRace,
-  saveGpxFile,
-  saveRace,
-  uid,
-} from './db'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { deleteGpxFile, saveGpxFile, uid } from './db'
 import { downsample, trackDistanceKm } from './geo'
-import { readGpxFile } from './gpx'
+import { parseGpx } from './gpx'
 import { fetchStopsAlongTrack } from './overpass'
+import { collectedStravaRouteIds } from './race'
 import { HomeScreen } from './screens/HomeScreen'
 import { RideScreen } from './screens/RideScreen'
 import { StageScreen } from './screens/StageScreen'
 import { VariantScreen } from './screens/VariantScreen'
-import { consumeStravaReturn, type StravaImportKind } from './strava'
-import type { Race, Screen, Stage, Variant } from './types'
+import type { StravaCallbackResult, StravaImportKind } from './strava'
+import type { Screen, Stage, Variant } from './types'
+import { useRaceStore } from './useRaceStore'
 
-export default function App() {
-  const [race, setRace] = useState<Race | null>(null)
-  const [screen, setScreen] = useState<Screen>({ name: 'home' })
+function message(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+export default function App({
+  initialStravaCallback = null,
+}: {
+  initialStravaCallback?: StravaCallbackResult | null
+}) {
+  const { race, loadError, patchStage, resetRace } = useRaceStore()
+  const [screen, setScreen] = useState<Screen>(() =>
+    initialStravaCallback?.returnTo
+      ? { name: 'stage', stageId: initialStravaCallback.returnTo.stageId }
+      : { name: 'home' },
+  )
   const [online, setOnline] = useState(navigator.onLine)
   const [fetching, setFetching] = useState(false)
   const [progress, setProgress] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [pendingStravaKind, setPendingStravaKind] = useState<StravaImportKind | null>(null)
-  const raceRef = useRef<Race | null>(null)
-
-  useEffect(() => {
-    void loadRace().then((loaded) => {
-      raceRef.current = loaded
-      setRace(loaded)
-    })
-  }, [])
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const stravaError = params.get('strava_error')
-    const stravaOk = params.get('strava') === 'connected'
-    if (stravaError) setError(stravaError)
-    if (stravaOk || stravaError) {
-      const ret = consumeStravaReturn()
-      if (ret) {
-        setScreen({ name: 'stage', stageId: ret.stageId })
-        if (stravaOk) setPendingStravaKind(ret.kind)
-      }
-      window.history.replaceState({}, '', window.location.pathname)
-    }
-  }, [])
+  const [error, setError] = useState<string | null>(initialStravaCallback?.error ?? null)
+  const [pendingStravaKind, setPendingStravaKind] = useState<StravaImportKind | null>(
+    initialStravaCallback?.connected ? initialStravaCallback.returnTo?.kind ?? null : null,
+  )
 
   useEffect(() => {
     const on = () => setOnline(true)
@@ -75,22 +60,13 @@ export default function App() {
     }
   }, [screen.name])
 
-  const persist = useCallback(async (next: Race) => {
-    raceRef.current = next
-    setRace(next)
-    await saveRace(next)
-  }, [])
-
-  const patchStage = useCallback(
-    async (stageId: string, fn: (stage: Stage) => Stage) => {
-      const current = raceRef.current
-      if (!current) return
-      const next: Race = {
-        stages: current.stages.map((s) => (s.id === stageId ? fn(s) : s)),
-      }
-      await persist(next)
+  const updateStage = useCallback(
+    (stageId: string, change: (stage: Stage) => Stage, fallback: string) => {
+      void patchStage(stageId, change).catch((cause: unknown) => {
+        setError(message(cause, fallback))
+      })
     },
-    [persist],
+    [patchStage],
   )
 
   async function addGpxToStage(
@@ -101,52 +77,56 @@ export default function App() {
   ) {
     setError(null)
     const source = options?.source ?? 'upload'
+    const ids: string[] = []
     try {
       const parsed = await Promise.all(
-        files.map(async (f) => {
-          const xml = await f.text()
-          const meta = await readGpxFile(new File([xml], f.name, { type: f.type }))
-          return { ...meta, xml }
+        files.map(async (file) => {
+          const xml = await file.text()
+          return { ...parseGpx(xml), filename: file.name, xml }
         }),
       )
-      const ids = parsed.map(() => uid())
-      await Promise.all(
-        parsed.map((p, i) =>
+      ids.push(...parsed.map(() => uid()))
+      const results = await Promise.allSettled(
+        parsed.map((entry, index) =>
           saveGpxFile({
-            id: ids[i]!,
-            filename: p.filename,
-            xml: p.xml,
+            id: ids[index]!,
+            filename: entry.filename,
+            xml: entry.xml,
             source,
             stravaRouteId: options?.stravaRouteId,
             savedAt: Date.now(),
           }),
         ),
       )
+      const failed = results.find((result) => result.status === 'rejected')
+      if (failed?.status === 'rejected') throw failed.reason
+
+      const createdAt = Date.now()
       await patchStage(stageId, (stage) => {
         if (kind === 'segment') {
           return {
             ...stage,
             segments: [
               ...stage.segments,
-              ...parsed.map((p, i) => ({
-                id: ids[i]!,
-                name: p.name,
-                filename: p.filename,
-                createdAt: Date.now(),
-                points: downsample(p.points, 20),
+              ...parsed.map((entry, index) => ({
+                id: ids[index]!,
+                name: entry.name,
+                filename: entry.filename,
+                createdAt,
+                points: downsample(entry.points, 20),
                 source,
                 stravaRouteId: options?.stravaRouteId,
               })),
             ],
           }
         }
-        const variants: Variant[] = parsed.map((p, i) => ({
-          id: ids[i]!,
-          name: p.name,
-          filename: p.filename,
-          createdAt: Date.now(),
-          points: downsample(p.points, 20),
-          distanceKm: trackDistanceKm(p.points),
+        const variants: Variant[] = parsed.map((entry, index) => ({
+          id: ids[index]!,
+          name: entry.name,
+          filename: entry.filename,
+          createdAt,
+          points: downsample(entry.points, 20),
+          distanceKm: trackDistanceKm(entry.points),
           stops: [],
           fetchedAt: null,
           fetchError: null,
@@ -159,38 +139,49 @@ export default function App() {
           activeVariantId: stage.activeVariantId ?? variants[0]?.id ?? null,
         }
       })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read GPX')
+    } catch (cause) {
+      await Promise.allSettled(ids.map(deleteGpxFile))
+      const error = cause instanceof Error ? cause : new Error('Could not read GPX.')
+      setError(error.message)
+      throw error
     }
   }
 
   async function fetchStops(stageId: string, variantId: string) {
-    const stage = race?.stages.find((s) => s.id === stageId)
-    const variant = stage?.variants.find((v) => v.id === variantId)
+    const stage = race?.stages.find((entry) => entry.id === stageId)
+    const variant = stage?.variants.find((entry) => entry.id === variantId)
     if (!variant) return
     setFetching(true)
     setProgress('Contacting OpenStreetMap…')
     setError(null)
     try {
       const stops = await fetchStopsAlongTrack(variant.points, (done, total) => {
-        setProgress(`Fetching ${done + 1}/${total} route chunks…`)
+        setProgress(
+          done === 0
+            ? `Preparing ${total} route chunks…`
+            : `Fetched ${done}/${total} route chunks…`,
+        )
       })
-      await patchStage(stageId, (s) => ({
-        ...s,
-        variants: s.variants.map((v) =>
-          v.id === variantId
-            ? { ...v, stops, fetchedAt: Date.now(), fetchError: null }
-            : v,
+      await patchStage(stageId, (current) => ({
+        ...current,
+        variants: current.variants.map((entry) =>
+          entry.id === variantId
+            ? { ...entry, stops, fetchedAt: Date.now(), fetchError: null }
+            : entry,
         ),
       }))
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Fetch failed'
-      await patchStage(stageId, (s) => ({
-        ...s,
-        variants: s.variants.map((v) =>
-          v.id === variantId ? { ...v, fetchError: message } : v,
-        ),
-      }))
+    } catch (cause) {
+      const fetchError = message(cause, 'Fetch failed')
+      try {
+        await patchStage(stageId, (current) => ({
+          ...current,
+          variants: current.variants.map((entry) =>
+            entry.id === variantId ? { ...entry, fetchError } : entry,
+          ),
+        }))
+      } catch (persistError) {
+        setError(message(persistError, fetchError))
+      }
     } finally {
       setFetching(false)
       setProgress(null)
@@ -209,13 +200,13 @@ export default function App() {
   const stage =
     screen.name === 'home'
       ? undefined
-      : race.stages.find((s) => s.id === screen.stageId)
+      : race.stages.find((entry) => entry.id === screen.stageId)
 
   const variant =
     screen.name === 'variant' && stage
-      ? stage.variants.find((v) => v.id === screen.variantId)
+      ? stage.variants.find((entry) => entry.id === screen.variantId)
       : screen.name === 'ride' && stage
-        ? stage.variants.find((v) => v.id === stage.activeVariantId) ??
+        ? stage.variants.find((entry) => entry.id === stage.activeVariantId) ??
           stage.variants[0]
         : undefined
 
@@ -225,12 +216,12 @@ export default function App() {
         screen.name === 'home' ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-svh'
       }`}
     >
-      {error && (
+      {error ?? loadError ? (
         <div className="shrink-0 bg-red-200 border-b-4 border-black px-3 py-3 text-lg font-bold">
-          {error}
+          {error ?? loadError}
         </div>
-      )}
-      {screen.name === 'home' && (
+      ) : null}
+      {screen.name === 'home' ? (
         <div className="min-h-0 flex-1">
           <HomeScreen
             race={race}
@@ -238,52 +229,65 @@ export default function App() {
             onOpenStage={(stageId) => setScreen({ name: 'stage', stageId })}
             onReset={() => {
               if (!confirm('Erase all stages, GPX files, and saved stops on this phone?')) return
-              void clearRace().then((empty) => {
-                setRace(empty)
-                setScreen({ name: 'home' })
-              })
+              void resetRace()
+                .then(() => setScreen({ name: 'home' }))
+                .catch((cause: unknown) => {
+                  setError(message(cause, 'Could not erase local data.'))
+                })
             }}
           />
         </div>
-      )}
-      {screen.name === 'stage' && stage && (
+      ) : null}
+      {screen.name === 'stage' && stage ? (
         <StageScreen
           stage={stage}
           importedStravaRouteIds={importedStravaRouteIds}
           initialStravaKind={pendingStravaKind}
           onStravaPanelOpened={() => setPendingStravaKind(null)}
           onBack={() => setScreen({ name: 'home' })}
-          onRename={(name) => void patchStage(stage.id, (s) => ({ ...s, name }))}
-          onAddVariants={(files, options) => void addGpxToStage(stage.id, files, 'variant', options)}
-          onAddSegments={(files, options) => void addGpxToStage(stage.id, files, 'segment', options)}
+          onRename={(name) =>
+            updateStage(stage.id, (current) => ({ ...current, name }), 'Could not rename stage.')
+          }
+          onAddVariants={(files, options) => addGpxToStage(stage.id, files, 'variant', options)}
+          onAddSegments={(files, options) => addGpxToStage(stage.id, files, 'segment', options)}
           onOpenVariant={(variantId) =>
             setScreen({ name: 'variant', stageId: stage.id, variantId })
           }
           onActivate={(variantId) =>
-            void patchStage(stage.id, (s) => ({ ...s, activeVariantId: variantId }))
+            updateStage(
+              stage.id,
+              (current) => ({ ...current, activeVariantId: variantId }),
+              'Could not activate variant.',
+            )
           }
           onDeleteVariant={(variantId) => {
-            void deleteGpxFile(variantId)
-            void patchStage(stage.id, (s) => ({
-              ...s,
-              variants: s.variants.filter((v) => v.id !== variantId),
+            void patchStage(stage.id, (current) => ({
+              ...current,
+              variants: current.variants.filter((entry) => entry.id !== variantId),
               activeVariantId:
-                s.activeVariantId === variantId
-                  ? (s.variants.find((v) => v.id !== variantId)?.id ?? null)
-                  : s.activeVariantId,
+                current.activeVariantId === variantId
+                  ? current.variants.find((entry) => entry.id !== variantId)?.id ?? null
+                  : current.activeVariantId,
             }))
+              .then(() => deleteGpxFile(variantId))
+              .catch((cause: unknown) => {
+                setError(message(cause, 'Could not delete variant.'))
+              })
           }}
           onDeleteSegment={(segmentId) => {
-            void deleteGpxFile(segmentId)
-            void patchStage(stage.id, (s) => ({
-              ...s,
-              segments: s.segments.filter((seg) => seg.id !== segmentId),
+            void patchStage(stage.id, (current) => ({
+              ...current,
+              segments: current.segments.filter((entry) => entry.id !== segmentId),
             }))
+              .then(() => deleteGpxFile(segmentId))
+              .catch((cause: unknown) => {
+                setError(message(cause, 'Could not delete segment.'))
+              })
           }}
           onRide={() => setScreen({ name: 'ride', stageId: stage.id })}
         />
-      )}
-      {screen.name === 'variant' && stage && variant && (
+      ) : null}
+      {screen.name === 'variant' && stage && variant ? (
         <VariantScreen
           stage={stage}
           variant={variant}
@@ -293,23 +297,31 @@ export default function App() {
           onBack={() => setScreen({ name: 'stage', stageId: stage.id })}
           onFetch={() => void fetchStops(stage.id, variant.id)}
           onActivate={() =>
-            void patchStage(stage.id, (s) => ({ ...s, activeVariantId: variant.id }))
+            updateStage(
+              stage.id,
+              (current) => ({ ...current, activeVariantId: variant.id }),
+              'Could not activate variant.',
+            )
           }
         />
-      )}
-      {screen.name === 'ride' && stage && variant && (
+      ) : null}
+      {screen.name === 'ride' && stage && variant ? (
         <RideScreen
           stage={stage}
           variant={variant}
           onBack={() => setScreen({ name: 'stage', stageId: stage.id })}
           onChangeVariant={(variantId) =>
-            void patchStage(stage.id, (s) => ({ ...s, activeVariantId: variantId }))
+            updateStage(
+              stage.id,
+              (current) => ({ ...current, activeVariantId: variantId }),
+              'Could not change variant.',
+            )
           }
         />
-      )}
-      {screen.name !== 'home' && !stage && (
+      ) : null}
+      {screen.name !== 'home' && !stage ? (
         <p className="p-4 text-xl font-bold">Stage missing. Go back home.</p>
-      )}
+      ) : null}
     </div>
   )
 }

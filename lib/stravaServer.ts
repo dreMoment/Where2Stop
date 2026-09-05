@@ -1,33 +1,16 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { VercelRequest, VercelResponse } from '@vercel/node'
+import type { StravaAthlete, StravaRouteSummary } from '../shared/strava.js'
+import type { ApiRequest, ApiResponse } from './http.js'
 
 export const SESSION_COOKIE = 'race_stops_strava_session'
 export const OAUTH_STATE_COOKIE = 'race_stops_strava_oauth_state'
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 30
-
-export type StravaAthlete = {
-  id: number
-  firstname: string
-  lastname: string
-}
 
 export type StravaSession = {
   accessToken: string
   refreshToken: string
   expiresAt: number
   athlete: StravaAthlete
-}
-
-export type StravaRouteSummary = {
-  id: string
-  name: string
-  description: string
-  distanceKm: number
-  elevationGainM: number
-  estimatedSeconds: number | null
-  isPrivate: boolean
-  updatedAt: string
-  source: 'strava'
 }
 
 export function stravaConfigured(): boolean {
@@ -81,7 +64,7 @@ function open<T>(token: string): T | null {
   }
 }
 
-function parseCookieHeader(header: string | undefined): Record<string, string> {
+export function parseCookieHeader(header: string | undefined): Record<string, string> {
   if (!header) return {}
   const out: Record<string, string> = {}
   for (const part of header.split(';')) {
@@ -90,23 +73,27 @@ function parseCookieHeader(header: string | undefined): Record<string, string> {
     const key = part.slice(0, idx).trim()
     const value = part.slice(idx + 1).trim()
     if (!key) continue
-    out[key] = decodeURIComponent(value)
+    try {
+      out[key] = decodeURIComponent(value)
+    } catch {
+      // Ignore malformed cookies rather than failing every API request.
+    }
   }
   return out
 }
 
-export function readCookies(req: VercelRequest): Record<string, string> {
+export function readCookies(req: ApiRequest): Record<string, string> {
   return parseCookieHeader(req.headers.cookie)
 }
 
-function cookieSecure(req: VercelRequest): boolean {
+function cookieSecure(req: ApiRequest): boolean {
   const proto = (req.headers['x-forwarded-proto'] as string | undefined) ?? 'http'
   return proto === 'https'
 }
 
 export function setCookie(
-  res: VercelResponse,
-  req: VercelRequest,
+  res: ApiResponse,
+  req: ApiRequest,
   name: string,
   value: string,
   maxAgeSec: number,
@@ -120,19 +107,23 @@ export function setCookie(
   ]
   if (cookieSecure(req)) parts.push('Secure')
   const prev = res.getHeader('Set-Cookie')
-  const next = Array.isArray(prev) ? [...prev, parts.join('; ')] : prev ? [String(prev), parts.join('; ')] : [parts.join('; ')]
+  const next = Array.isArray(prev)
+    ? [...prev, parts.join('; ')]
+    : prev
+      ? [String(prev), parts.join('; ')]
+      : [parts.join('; ')]
   res.setHeader('Set-Cookie', next)
 }
 
-export function clearCookie(res: VercelResponse, req: VercelRequest, name: string) {
+export function clearCookie(res: ApiResponse, req: ApiRequest, name: string) {
   setCookie(res, req, name, '', 0)
 }
 
-export function writeSession(res: VercelResponse, req: VercelRequest, session: StravaSession) {
+export function writeSession(res: ApiResponse, req: ApiRequest, session: StravaSession) {
   setCookie(res, req, SESSION_COOKIE, seal(session), SESSION_MAX_AGE_SEC)
 }
 
-export function readSession(req: VercelRequest): StravaSession | null {
+export function readSession(req: ApiRequest): StravaSession | null {
   const raw = readCookies(req)[SESSION_COOKIE]
   if (!raw) return null
   const session = open<StravaSession>(raw)
@@ -140,14 +131,18 @@ export function readSession(req: VercelRequest): StravaSession | null {
   return session
 }
 
-export function requestOrigin(req: VercelRequest): string {
+export function requestOrigin(req: ApiRequest): string {
   const proto = (req.headers['x-forwarded-proto'] as string | undefined) ?? 'http'
   const host = req.headers['x-forwarded-host'] ?? req.headers.host
   if (!host) throw new Error('Missing host header')
+  if (proto !== 'http' && proto !== 'https') throw new Error('Invalid forwarded protocol')
+  if (Array.isArray(host) || !/^[a-z0-9.-]+(?::\d+)?$/i.test(host)) {
+    throw new Error('Invalid host header')
+  }
   return `${proto}://${host}`
 }
 
-export function callbackUrl(req: VercelRequest): string {
+export function callbackUrl(req: ApiRequest): string {
   return `${requestOrigin(req)}/api/auth/strava/callback`
 }
 
@@ -158,13 +153,14 @@ export async function exchangeToken(
   const res = await fetch('https://www.strava.com/oauth/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(20_000),
     body: JSON.stringify({
       client_id: clientId(),
       client_secret: clientSecret(),
       ...body,
     }),
   })
-  const data = (await res.json()) as {
+  const data = (await res.json().catch(() => ({}))) as {
     message?: string
     errors?: unknown
     access_token?: string
@@ -195,8 +191,8 @@ export async function exchangeToken(
 }
 
 export async function refreshSessionIfNeeded(
-  req: VercelRequest,
-  res: VercelResponse,
+  req: ApiRequest,
+  res: ApiResponse,
   session: StravaSession,
 ): Promise<StravaSession> {
   const skewSec = 60
@@ -213,8 +209,8 @@ export async function refreshSessionIfNeeded(
 }
 
 export async function requireSession(
-  req: VercelRequest,
-  res: VercelResponse,
+  req: ApiRequest,
+  res: ApiResponse,
 ): Promise<StravaSession | null> {
   const session = readSession(req)
   if (!session) {
@@ -247,7 +243,7 @@ type StravaRouteApi = {
 
 /** Strava route ids exceed JS safe integers — keep 16+ digit numbers as strings. */
 export function parseStravaJson<T>(text: string): T {
-  const safe = text.replace(/([:\[,]\s*)(-?\d{16,})(\s*[,\}\]])/g, '$1"$2"$3')
+  const safe = text.replace(/([:[,]\s*)(-?\d{16,})(\s*[,}\]])/g, '$1"$2"$3')
   return JSON.parse(safe) as T
 }
 
@@ -268,6 +264,7 @@ export function mapRoute(route: StravaRouteApi): StravaRouteSummary {
 export async function stravaFetch(accessToken: string, path: string, init?: RequestInit) {
   const res = await fetch(`https://www.strava.com/api/v3${path}`, {
     ...init,
+    signal: init?.signal ?? AbortSignal.timeout(20_000),
     headers: {
       Authorization: `Bearer ${accessToken}`,
       ...(init?.headers || {}),
@@ -285,9 +282,11 @@ export function decodePolyline(encoded: string): Array<{ lat: number; lon: numbe
   while (index < encoded.length) {
     let result = 0
     let shift = 0
-    let b: number
+    let b = 0
     do {
+      if (index >= encoded.length || shift > 30) throw new Error('Invalid encoded polyline')
       b = encoded.charCodeAt(index++) - 63
+      if (b < 0 || b > 63) throw new Error('Invalid encoded polyline')
       result |= (b & 0x1f) << shift
       shift += 5
     } while (b >= 0x20)
@@ -296,7 +295,9 @@ export function decodePolyline(encoded: string): Array<{ lat: number; lon: numbe
     result = 0
     shift = 0
     do {
+      if (index >= encoded.length || shift > 30) throw new Error('Invalid encoded polyline')
       b = encoded.charCodeAt(index++) - 63
+      if (b < 0 || b > 63) throw new Error('Invalid encoded polyline')
       result |= (b & 0x1f) << shift
       shift += 5
     } while (b >= 0x20)
@@ -311,7 +312,7 @@ export function pointsToGpx(
   name: string,
   points: Array<{ lat: number; lon: number; ele?: number }>,
 ): string {
-  const escaped = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const escaped = escapeXml(name)
   const trkpts = points
     .map((p) => {
       const ele = p.ele != null && Number.isFinite(p.ele) ? `<ele>${p.ele}</ele>` : ''
@@ -322,4 +323,13 @@ export function pointsToGpx(
 <gpx version="1.1" creator="race-stops" xmlns="http://www.topografix.com/GPX/1/1">
   <trk><name>${escaped}</name><trkseg>${trkpts}</trkseg></trk>
 </gpx>`
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
 }

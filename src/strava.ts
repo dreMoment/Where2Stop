@@ -1,8 +1,6 @@
-export type StravaAthlete = {
-  id: number
-  firstname: string
-  lastname: string
-}
+import type { StravaAthlete, StravaRouteSummary } from '../shared/strava'
+
+export type { StravaAthlete, StravaRouteSummary } from '../shared/strava'
 
 export type StravaSessionResponse = {
   authenticated: boolean
@@ -10,25 +8,22 @@ export type StravaSessionResponse = {
   athlete: StravaAthlete | null
 }
 
-export type StravaRouteSummary = {
-  id: string
-  name: string
-  description: string
-  distanceKm: number
-  elevationGainM: number
-  estimatedSeconds: number | null
-  isPrivate: boolean
-  updatedAt: string
-  source: 'strava'
-}
-
 const RETURN_STAGE_KEY = 'strava_return_stage'
 const RETURN_KIND_KEY = 'strava_return_kind'
 
 export type StravaImportKind = 'variant' | 'segment'
+export type StravaCallbackResult = {
+  connected: boolean
+  error: string | null
+  returnTo: { stageId: string; kind: StravaImportKind } | null
+}
 
 async function readJson<T>(res: Response): Promise<T> {
-  return (await res.json()) as T
+  try {
+    return (await res.json()) as T
+  } catch {
+    throw new Error(`Server returned an invalid response (${res.status}).`)
+  }
 }
 
 export async function fetchStravaSession(): Promise<StravaSessionResponse> {
@@ -45,7 +40,8 @@ export async function fetchStravaSession(): Promise<StravaSessionResponse> {
 }
 
 export async function logoutStrava(): Promise<void> {
-  await fetch('/api/auth/logout', { method: 'POST' })
+  const res = await fetch('/api/auth/logout', { method: 'POST' })
+  if (!res.ok) throw new Error('Could not disconnect Strava.')
 }
 
 export function rememberStravaReturn(stageId: string, kind: StravaImportKind) {
@@ -61,6 +57,16 @@ export function consumeStravaReturn(): { stageId: string; kind: StravaImportKind
   if (!stageId) return null
   if (kind !== 'variant' && kind !== 'segment') return { stageId, kind: 'variant' }
   return { stageId, kind }
+}
+
+export function consumeStravaCallback(): StravaCallbackResult | null {
+  const params = new URLSearchParams(window.location.search)
+  const error = params.get('strava_error')
+  const connected = params.get('strava') === 'connected'
+  if (!error && !connected) return null
+  const returnTo = consumeStravaReturn()
+  window.history.replaceState({}, '', window.location.pathname)
+  return { connected, error, returnTo }
 }
 
 export function startStravaConnect(stageId: string, kind: StravaImportKind) {
@@ -92,10 +98,6 @@ export async function downloadStravaRouteGpx(routeId: string, routeName: string)
   const xml = await res.text()
   const safe = routeName.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || `strava-route-${routeId}`
   return new File([xml], `${safe}.gpx`, { type: 'application/gpx+xml' })
-}
-
-export function formatRouteKm(km: number): string {
-  return `${km.toFixed(1)} km`
 }
 
 export function athleteLabel(athlete: StravaAthlete | null): string {

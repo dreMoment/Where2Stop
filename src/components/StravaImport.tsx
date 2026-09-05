@@ -21,14 +21,12 @@ import { BigButton } from './BigButton'
 export function StravaImportPanel({
   stageId,
   kind,
-  open,
   importedRouteIds,
   onClose,
   onImported,
 }: {
   stageId: string
   kind: StravaImportKind
-  open: boolean
   /** Strava route IDs already saved as local GPX — hidden from the list. */
   importedRouteIds: ReadonlySet<string>
   onClose: () => void
@@ -44,19 +42,13 @@ export function StravaImportPanel({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open) return
     let cancelled = false
-    setQuery('')
 
     void (async () => {
-      setError(null)
-      setLoading(false)
-      setRefreshing(false)
-
-      const cached = await loadStravaRoutesCache()
-      if (cancelled) return
-
+      let cached: StravaRouteSummary[] | null = null
       try {
+        cached = await loadStravaRoutesCache()
+        if (cancelled) return
         const session = await fetchStravaSession()
         if (cancelled) return
         setConfigured(session.configured)
@@ -102,7 +94,7 @@ export function StravaImportPanel({
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [])
 
   const visibleRoutes = useMemo(
     () => routes.filter((route) => !importedRouteIds.has(route.id)),
@@ -118,8 +110,6 @@ export function StravaImportPanel({
     [visibleRoutes, normalizedQuery],
   )
 
-  if (!open) return null
-
   const title = kind === 'variant' ? 'Import variant from Strava' : 'Import mandatory GPX from Strava'
   const showInitialLoading = loading && visibleRoutes.length === 0
 
@@ -134,6 +124,19 @@ export function StravaImportPanel({
       setError(err instanceof Error ? err.message : 'Import failed')
     } finally {
       setImportingId(null)
+    }
+  }
+
+  async function disconnect() {
+    setError(null)
+    try {
+      await logoutStrava()
+      await clearStravaRoutesCache()
+      setAthlete(null)
+      setRoutes([])
+      setQuery('')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not disconnect Strava.')
     }
   }
 
@@ -178,14 +181,7 @@ export function StravaImportPanel({
             Connected as {athleteLabel(athlete)}
           </div>
           <BigButton
-            onClick={() => {
-              void logoutStrava().then(async () => {
-                setAthlete(null)
-                setRoutes([])
-                setQuery('')
-                await clearStravaRoutesCache()
-              })
-            }}
+            onClick={() => void disconnect()}
           >
             DISCONNECT STRAVA
           </BigButton>

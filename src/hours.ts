@@ -25,19 +25,28 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
 
   const rules = text.split(';').map((r) => r.trim()).filter(Boolean)
   const day = now.getDay()
+  const previousDay = (day + 6) % 7
   const mins = now.getHours() * 60 + now.getMinutes()
 
   let ranges: [number, number][] | null = null
+  let overnightRanges: [number, number][] = []
 
   for (const rule of rules) {
     const parsed = parseRule(rule)
     if (!parsed) continue
-    if (!parsed.days.has(day)) continue
-    ranges = parsed.off ? [] : parsed.ranges
+    if (parsed.days.has(day)) ranges = parsed.off ? [] : parsed.ranges
+    if (parsed.days.has(previousDay)) {
+      overnightRanges = parsed.off
+        ? []
+        : parsed.ranges.filter(([, end]) => end > 24 * 60)
+    }
   }
 
-  if (ranges == null) return { status: 'unknown', label: text, raw: text }
-  if (ranges.length === 0) {
+  if (ranges == null && overnightRanges.length === 0) {
+    return { status: 'unknown', label: text, raw: text }
+  }
+  const activeRanges = [...(ranges ?? []), ...overnightRanges]
+  if (activeRanges.length === 0) {
     const next = nextOpenLabel(rules, now)
     return {
       status: 'closed',
@@ -46,14 +55,14 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
     }
   }
 
-  for (const [start, end] of ranges) {
+  for (const [start, end] of activeRanges) {
     if (inRange(mins, start, end)) {
       const until = formatMins(end >= 24 * 60 ? end - 24 * 60 : end)
       return { status: 'open', label: `Open until ${until}`, raw: text }
     }
   }
 
-  const later = ranges
+  const later = (ranges ?? [])
     .map(([start]) => start)
     .filter((start) => start > mins)
     .sort((a, b) => a - b)[0]

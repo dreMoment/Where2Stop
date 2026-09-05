@@ -3,6 +3,7 @@ import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
+import { escapeHtml, osmTileLayer } from '../map'
 import type { MandatorySegment, Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -27,10 +28,7 @@ export function MapView({ points, stops, segments = [], user, className, now, on
       zoomControl: true,
       attributionControl: true,
     })
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap',
-    }).addTo(map)
+    osmTileLayer().addTo(map)
     layerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
     const onResize = () => map.invalidateSize()
@@ -106,12 +104,4 @@ export function MapView({ points, stops, segments = [], user, className, now, on
   }, [points, stops, segments, user, now, onStopClick])
 
   return <div ref={wrapRef} className={className ?? 'h-64 w-full border-4 border-black'} />
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
 }

@@ -23,15 +23,25 @@ export function parseGpx(xml: string): { name: string; points: TrackPoint[] } {
     'Unnamed track'
 
   const points: TrackPoint[] = []
+  let invalidPoints = 0
   const nodes = doc.querySelectorAll('trkpt, rtept')
   nodes.forEach((el) => {
     const lat = num(el, 'lat')
     const lon = num(el, 'lon')
-    if (lat == null || lon == null) return
+    if (lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      invalidPoints += 1
+      return
+    }
     const eleText = text(el.querySelector('ele'))
     const ele = eleText ? Number(eleText) : NaN
     points.push(Number.isFinite(ele) ? { lat, lon, ele } : { lat, lon })
   })
+
+  if (invalidPoints > 0) {
+    throw new Error(
+      `GPX contains ${invalidPoints} track ${invalidPoints === 1 ? 'point' : 'points'} with invalid coordinates.`,
+    )
+  }
 
   if (points.length < 2) {
     throw new Error('GPX needs at least 2 track or route points.')
