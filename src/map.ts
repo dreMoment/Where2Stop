@@ -1,12 +1,14 @@
 import * as L from 'leaflet'
 
-/** Carto Positron: OSM data with far fewer POI icons and quieter minor paths. */
-const BASE_TILE_URL = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+/** Carto Voyager. Key from `VITE_CARTO_API_KEY` (.env.local / Vercel). */
+const cartoKey = import.meta.env.VITE_CARTO_API_KEY
+const BASE_TILE_URL = cartoKey
+  ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoKey)}`
+  : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'
 
 export function osmTileLayer(options?: L.TileLayerOptions): L.TileLayer {
   return L.tileLayer(BASE_TILE_URL, {
     maxZoom: 20,
-    subdomains: 'abcd',
     attribution: '&copy; OpenStreetMap &copy; CARTO',
     ...options,
   })
