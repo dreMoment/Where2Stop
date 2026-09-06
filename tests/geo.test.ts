@@ -3,8 +3,14 @@ import {
   directionToStopDeg,
   haversineM,
   nearestOnTrack,
+  sampleRouteArrows,
   withAlong,
 } from '../src/geo'
+import type { TrackPoint } from '../src/types'
+
+function line(n: number, stepLat = 0.01): TrackPoint[] {
+  return Array.from({ length: n }, (_, i) => ({ lat: 48 + i * stepLat, lon: 2 }))
+}
 
 describe('route geometry', () => {
   it('measures a known one-degree distance', () => {
@@ -32,5 +38,26 @@ describe('route geometry', () => {
     expect(
       directionToStopDeg({ lat: 0.5, lon: 0.01 }, { track, fromKm: halfwayKm }),
     ).toBeCloseTo(90, 0)
+  })
+
+  it('samples no arrows on a tiny track', () => {
+    expect(sampleRouteArrows(line(2, 0.0001))).toEqual([])
+  })
+
+  it('samples arrows pointing along northbound travel', () => {
+    const samples = sampleRouteArrows(line(3, 0.005))
+    expect(samples.length).toBeGreaterThanOrEqual(2)
+    for (const s of samples) {
+      expect(s.bearing > 350 || s.bearing < 10).toBe(true)
+    }
+  })
+
+  it('samples arrows pointing south on a southbound track', () => {
+    const samples = sampleRouteArrows(line(12, -0.01))
+    expect(samples.length).toBeGreaterThan(0)
+    for (const s of samples) {
+      expect(s.bearing).toBeGreaterThan(170)
+      expect(s.bearing).toBeLessThan(190)
+    }
   })
 })

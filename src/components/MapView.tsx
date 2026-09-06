@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { openingState } from '../hours'
+import { addRouteDirectionArrows } from '../leafletRoute'
 import { youPulseMarker } from '../leafletYou'
 import { escapeHtml, osmTileLayer } from '../map'
 import type { Stop, TrackPoint } from '../types'
@@ -19,6 +20,8 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
+  /** Keep pan/zoom until the map is closed (unmounted). */
+  const hasFittedRef = useRef(false)
 
   useEffect(() => {
     const el = wrapRef.current
@@ -38,6 +41,7 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
       map.remove()
       mapRef.current = null
       layerRef.current = null
+      hasFittedRef.current = false
     }
   }, [])
 
@@ -53,6 +57,7 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
       const latlngs = points.map((p) => [p.lat, p.lon] as [number, number])
       const line = L.polyline(latlngs, { color: '#111', weight: 6 })
       line.addTo(group)
+      addRouteDirectionArrows(group, points)
       bounds.extend(line.getBounds())
     }
 
@@ -84,10 +89,13 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
       bounds.extend([user.lat, user.lon])
     }
 
-    if (bounds.isValid()) {
-      map.fitBounds(bounds.pad(0.12))
-    } else {
-      map.setView([48.86, 2.34], 12)
+    if (!hasFittedRef.current) {
+      if (bounds.isValid()) {
+        map.fitBounds(bounds.pad(0.12), { animate: false })
+      } else {
+        map.setView([48.86, 2.34], 12, { animate: false })
+      }
+      hasFittedRef.current = true
     }
     setTimeout(() => map.invalidateSize(), 50)
   }, [points, stops, user, now, onStopClick])

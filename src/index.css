@@ -42,7 +42,8 @@ select {
   animation: off-route-pulse 1.2s ease-in-out infinite;
 }
 
-.you-pulse {
+.you-pulse,
+.route-dir-arrow {
   background: transparent !important;
   border: none !important;
 }

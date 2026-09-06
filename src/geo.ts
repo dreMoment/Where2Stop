@@ -251,3 +251,45 @@ export function formatKm(km: number): string {
   if (km < 1) return `${Math.round(km * 1000)} m`
   return `${round1(km)} km`
 }
+
+export type RouteArrowSample = {
+  lat: number
+  lon: number
+  bearing: number
+}
+
+/** Place ~one arrow every few hundred metres, capped for long races. */
+export function sampleRouteArrows(points: TrackPoint[]): RouteArrowSample[] {
+  if (points.length < 2) return []
+
+  const totalM = trackDistanceKm(points) * 1000
+  if (totalM < 80) return []
+
+  const targetCount = Math.min(36, Math.max(2, Math.round(totalM / 650)))
+  const spacingM = totalM / (targetCount + 1)
+  const samples: RouteArrowSample[] = []
+  let dist = 0
+  let nextAt = spacingM
+
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!
+    const b = points[i]!
+    const segM = haversineM(a, b)
+    if (segM < 0.5) {
+      dist += segM
+      continue
+    }
+    while (nextAt <= dist + segM + 1e-6 && samples.length < targetCount) {
+      const t = Math.max(0, Math.min(1, (nextAt - dist) / segM))
+      samples.push({
+        lat: a.lat + (b.lat - a.lat) * t,
+        lon: a.lon + (b.lon - a.lon) * t,
+        bearing: bearingDeg(a, b),
+      })
+      nextAt += spacingM
+    }
+    dist += segM
+  }
+
+  return samples
+}

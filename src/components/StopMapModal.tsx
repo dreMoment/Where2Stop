@@ -42,6 +42,8 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   const youRef = useRef<L.Marker | null>(null)
   const onCloseRef = useRef(onClose)
   const openedAtRef = useRef(0)
+  /** Keep pan/zoom until the modal closes or a different stop is shown. */
+  const fittedStopIdRef = useRef<string | null>(null)
   const contextRef = useRef<{
     stop: Stop
     points: TrackPoint[]
@@ -117,7 +119,10 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       youRef.current = null
     }
 
-    fitContext(map, pts, s, u)
+    if (fittedStopIdRef.current !== s.osmId) {
+      fitContext(map, pts, s, u)
+      fittedStopIdRef.current = s.osmId
+    }
     scheduleMapRefresh(map)
     window.setTimeout(() => marker.openPopup(), 0)
   }, [])
@@ -229,6 +234,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       mapRef.current = null
       overlayRef.current = null
       youRef.current = null
+      fittedStopIdRef.current = null
     }
   }, [drawMap, requestClose])
 
