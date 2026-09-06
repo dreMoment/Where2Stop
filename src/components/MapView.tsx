@@ -4,19 +4,18 @@ import 'leaflet/dist/leaflet.css'
 import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
 import { escapeHtml, osmTileLayer } from '../map'
-import type { MandatorySegment, Stop, TrackPoint } from '../types'
+import type { Stop, TrackPoint } from '../types'
 
 type Props = {
   points: TrackPoint[]
   stops: Stop[]
-  segments?: MandatorySegment[]
   user?: { lat: number; lon: number } | null
   className?: string
   now?: Date
   onStopClick?: (stop: Stop) => void
 }
 
-export function MapView({ points, stops, segments = [], user, className, now, onStopClick }: Props) {
+export function MapView({ points, stops, user, className, now, onStopClick }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
@@ -57,16 +56,6 @@ export function MapView({ points, stops, segments = [], user, className, now, on
       bounds.extend(line.getBounds())
     }
 
-    for (const seg of segments) {
-      if (seg.points.length < 2) continue
-      const line = L.polyline(
-        seg.points.map((p) => [p.lat, p.lon] as [number, number]),
-        { color: '#dc2626', weight: 10, opacity: 0.85 },
-      )
-      line.addTo(group)
-      bounds.extend(line.getBounds())
-    }
-
     for (const stop of stops) {
       const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
       const closed = hours?.status === 'closed'
@@ -101,7 +90,7 @@ export function MapView({ points, stops, segments = [], user, className, now, on
       map.setView([48.86, 2.34], 12)
     }
     setTimeout(() => map.invalidateSize(), 50)
-  }, [points, stops, segments, user, now, onStopClick])
+  }, [points, stops, user, now, onStopClick])
 
   return <div ref={wrapRef} className={className ?? 'h-64 w-full border-4 border-black'} />
 }

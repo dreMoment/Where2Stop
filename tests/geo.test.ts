@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  coversSegment,
   directionToStopDeg,
   haversineM,
   nearestOnTrack,
@@ -21,19 +20,6 @@ describe('route geometry', () => {
 
     expect(nearest.distM).toBeCloseTo(111.2, 0)
     expect(nearest.alongKm).toBeCloseTo(55.6, 0)
-  })
-
-  it('recognizes a mandatory segment that lies between sparse samples', () => {
-    const track = [
-      { lat: 46, lon: 7 },
-      { lat: 46, lon: 7.1 },
-    ]
-    const segment = [
-      { lat: 46.0001, lon: 7.025 },
-      { lat: 46.0001, lon: 7.075 },
-    ]
-
-    expect(coversSegment(track, segment, 50)).toBe(true)
   })
 
   it('returns a route-relative direction', () => {

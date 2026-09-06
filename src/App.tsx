@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { deleteGpxFile, saveGpxFile, uid } from './db'
 import { downsample, trackDistanceKm } from './geo'
 import { parseGpx } from './gpx'
@@ -21,7 +21,7 @@ export default function App({
 }: {
   initialStravaCallback?: StravaCallbackResult | null
 }) {
-  const { race, loadError, patchStage, resetRace } = useRaceStore()
+  const { race, loadError, patchStage, setStageCount } = useRaceStore()
   const [screen, setScreen] = useState<Screen>(() =>
     initialStravaCallback?.returnTo
       ? { name: 'stage', stageId: initialStravaCallback.returnTo.stageId }
@@ -34,6 +34,7 @@ export default function App({
   const [pendingStravaKind, setPendingStravaKind] = useState<StravaImportKind | null>(
     initialStravaCallback?.connected ? initialStravaCallback.returnTo?.kind ?? null : null,
   )
+  const importQueueRef = useRef<Promise<void>>(Promise.resolve())
 
   useEffect(() => {
     const on = () => setOnline(true)
@@ -69,23 +70,30 @@ export default function App({
     [patchStage],
   )
 
-  async function addGpxToStage(
+  async function importVariants(
     stageId: string,
     files: File[],
-    kind: 'variant' | 'segment',
     options?: { source?: 'upload' | 'strava'; stravaRouteId?: string },
   ) {
+    if (files.length === 0) return
+
+    setFetching(true)
+    setProgress(`Reading ${files.length} GPX file${files.length === 1 ? '' : 's'}…`)
     setError(null)
     const source = options?.source ?? 'upload'
     const ids: string[] = []
     try {
       const parsed = await Promise.all(
-        files.map(async (file) => {
+        files.map(async (file, index) => {
+          setProgress(
+            `Reading ${file.name || `GPX file ${index + 1}`} (${index + 1}/${files.length})…`,
+          )
           const xml = await file.text()
           return { ...parseGpx(xml), filename: file.name, xml }
         }),
       )
       ids.push(...parsed.map(() => uid()))
+      setProgress(`Saving ${files.length} route${files.length === 1 ? '' : 's'} offline…`)
       const results = await Promise.allSettled(
         parsed.map((entry, index) =>
           saveGpxFile({
@@ -102,90 +110,91 @@ export default function App({
       if (failed?.status === 'rejected') throw failed.reason
 
       const createdAt = Date.now()
+      const variants: Variant[] = parsed.map((entry, index) => ({
+        id: ids[index]!,
+        name: entry.name,
+        filename: entry.filename,
+        createdAt,
+        points: downsample(entry.points, 20),
+        distanceKm: trackDistanceKm(entry.points),
+        stops: [],
+        fetchedAt: null,
+        fetchError: null,
+        source,
+        stravaRouteId: options?.stravaRouteId,
+      }))
       await patchStage(stageId, (stage) => {
-        if (kind === 'segment') {
-          return {
-            ...stage,
-            segments: [
-              ...stage.segments,
-              ...parsed.map((entry, index) => ({
-                id: ids[index]!,
-                name: entry.name,
-                filename: entry.filename,
-                createdAt,
-                points: downsample(entry.points, 20),
-                source,
-                stravaRouteId: options?.stravaRouteId,
-              })),
-            ],
-          }
-        }
-        const variants: Variant[] = parsed.map((entry, index) => ({
-          id: ids[index]!,
-          name: entry.name,
-          filename: entry.filename,
-          createdAt,
-          points: downsample(entry.points, 20),
-          distanceKm: trackDistanceKm(entry.points),
-          stops: [],
-          fetchedAt: null,
-          fetchError: null,
-          source,
-          stravaRouteId: options?.stravaRouteId,
-        }))
         return {
           ...stage,
           variants: [...stage.variants, ...variants],
           activeVariantId: stage.activeVariantId ?? variants[0]?.id ?? null,
         }
       })
-    } catch (cause) {
-      await Promise.allSettled(ids.map(deleteGpxFile))
-      const error = cause instanceof Error ? cause : new Error('Could not read GPX.')
-      setError(error.message)
-      throw error
-    }
-  }
 
-  async function fetchStops(stageId: string, variantId: string) {
-    const stage = race?.stages.find((entry) => entry.id === stageId)
-    const variant = stage?.variants.find((entry) => entry.id === variantId)
-    if (!variant) return
-    setFetching(true)
-    setProgress('Contacting OpenStreetMap…')
-    setError(null)
-    try {
-      const stops = await fetchStopsAlongTrack(variant.points, (done, total) => {
-        setProgress(
-          done === 0
-            ? `Preparing ${total} route chunks…`
-            : `Fetched ${done}/${total} route chunks…`,
-        )
-      })
-      await patchStage(stageId, (current) => ({
-        ...current,
-        variants: current.variants.map((entry) =>
-          entry.id === variantId
-            ? { ...entry, stops, fetchedAt: Date.now(), fetchError: null }
-            : entry,
-        ),
-      }))
-    } catch (cause) {
-      const fetchError = message(cause, 'Fetch failed')
-      try {
-        await patchStage(stageId, (current) => ({
-          ...current,
-          variants: current.variants.map((entry) =>
-            entry.id === variantId ? { ...entry, fetchError } : entry,
-          ),
-        }))
-      } catch (persistError) {
-        setError(message(persistError, fetchError))
+      const discoveryFailures: string[] = []
+      for (const [index, variant] of variants.entries()) {
+        const label = variant.name || variant.filename || `Route ${index + 1}`
+        try {
+          setProgress(
+            `Finding stops for ${label} (${index + 1}/${variants.length}) — contacting OpenStreetMap…`,
+          )
+          const stops = await fetchStopsAlongTrack(variant.points, (done, total) => {
+            const chunkProgress =
+              done === 0 ? `preparing ${total} chunks` : `${done}/${total} chunks fetched`
+            setProgress(
+              `Finding stops for ${label} (${index + 1}/${variants.length}) — ${chunkProgress}`,
+            )
+          })
+          await patchStage(stageId, (current) => ({
+            ...current,
+            variants: current.variants.map((entry) =>
+              entry.id === variant.id
+                ? { ...entry, stops, fetchedAt: Date.now(), fetchError: null }
+                : entry,
+            ),
+          }))
+        } catch (cause) {
+          const fetchError = message(cause, 'Stop discovery failed.')
+          discoveryFailures.push(`${label}: ${fetchError}`)
+          try {
+            await patchStage(stageId, (current) => ({
+              ...current,
+              variants: current.variants.map((entry) =>
+                entry.id === variant.id ? { ...entry, fetchError } : entry,
+              ),
+            }))
+          } catch (persistError) {
+            discoveryFailures.push(
+              `${label}: ${message(persistError, 'Could not save the stop-discovery error.')}`,
+            )
+          }
+        }
       }
+
+      if (discoveryFailures.length > 0) {
+        setError(
+          `The route${variants.length === 1 ? ' was' : 's were'} saved, but stop discovery had problems: ${discoveryFailures.join(' ')}`,
+        )
+      }
+    } catch (cause) {
+      await Promise.allSettled(ids.map((id) => deleteGpxFile(id)))
+      const importError = message(cause, 'Could not import GPX.')
+      setError(importError)
+      throw cause instanceof Error ? cause : new Error(importError)
     } finally {
       setFetching(false)
       setProgress(null)
     }
+  }
+
+  function addVariantsToStage(
+    stageId: string,
+    files: File[],
+    options?: { source?: 'upload' | 'strava'; stravaRouteId?: string },
+  ): Promise<void> {
+    const operation = importQueueRef.current.then(() => importVariants(stageId, files, options))
+    importQueueRef.current = operation.catch(() => undefined)
+    return operation
   }
 
   const importedStravaRouteIds = useMemo(
@@ -221,19 +230,26 @@ export default function App({
           {error ?? loadError}
         </div>
       ) : null}
+      {fetching ? (
+        <div
+          className="shrink-0 bg-yellow-200 border-b-4 border-black px-3 py-3 text-lg font-bold"
+          role="status"
+          aria-live="polite"
+        >
+          {progress ?? 'Importing route and finding stops…'}
+        </div>
+      ) : null}
       {screen.name === 'home' ? (
         <div className="min-h-0 flex-1">
           <HomeScreen
             race={race}
             online={online}
             onOpenStage={(stageId) => setScreen({ name: 'stage', stageId })}
-            onReset={() => {
-              if (!confirm('Erase all stages, GPX files, and saved stops on this phone?')) return
-              void resetRace()
-                .then(() => setScreen({ name: 'home' }))
-                .catch((cause: unknown) => {
-                  setError(message(cause, 'Could not erase local data.'))
-                })
+            onSetStageCount={(count) => {
+              setError(null)
+              void setStageCount(count).catch((cause: unknown) => {
+                setError(message(cause, 'Could not update the number of stages.'))
+              })
             }}
           />
         </div>
@@ -248,8 +264,7 @@ export default function App({
           onRename={(name) =>
             updateStage(stage.id, (current) => ({ ...current, name }), 'Could not rename stage.')
           }
-          onAddVariants={(files, options) => addGpxToStage(stage.id, files, 'variant', options)}
-          onAddSegments={(files, options) => addGpxToStage(stage.id, files, 'segment', options)}
+          onAddVariants={(files, options) => addVariantsToStage(stage.id, files, options)}
           onOpenVariant={(variantId) =>
             setScreen({ name: 'variant', stageId: stage.id, variantId })
           }
@@ -274,16 +289,6 @@ export default function App({
                 setError(message(cause, 'Could not delete variant.'))
               })
           }}
-          onDeleteSegment={(segmentId) => {
-            void patchStage(stage.id, (current) => ({
-              ...current,
-              segments: current.segments.filter((entry) => entry.id !== segmentId),
-            }))
-              .then(() => deleteGpxFile(segmentId))
-              .catch((cause: unknown) => {
-                setError(message(cause, 'Could not delete segment.'))
-              })
-          }}
           onRide={() => setScreen({ name: 'ride', stageId: stage.id })}
         />
       ) : null}
@@ -291,11 +296,7 @@ export default function App({
         <VariantScreen
           stage={stage}
           variant={variant}
-          online={online}
-          fetching={fetching}
-          progress={progress}
           onBack={() => setScreen({ name: 'stage', stageId: stage.id })}
-          onFetch={() => void fetchStops(stage.id, variant.id)}
           onActivate={() =>
             updateStage(
               stage.id,

@@ -1,7 +1,13 @@
 import { trackDistanceKm } from './geo'
-import type { MandatorySegment, Race, Stage, Stop, TrackPoint, Variant } from './types'
+import type { Race, Stage, Stop, TrackPoint, Variant } from './types'
 
-export const STAGE_NUMBERS = [1, 2, 3, 4, 5] as const
+export const MIN_STAGE_COUNT = 1
+export const MAX_STAGE_COUNT = 20
+export const DEFAULT_STAGE_COUNT = 5
+
+function stageNumbers(count: number): number[] {
+  return Array.from({ length: count }, (_, index) => index + 1)
+}
 
 function makeStage(number: number): Stage {
   return {
@@ -10,12 +16,35 @@ function makeStage(number: number): Stage {
     name: `Stage ${number}`,
     activeVariantId: null,
     variants: [],
-    segments: [],
   }
 }
 
-export function emptyRace(): Race {
-  return { stages: STAGE_NUMBERS.map(makeStage) }
+export function emptyRace(stageCount = DEFAULT_STAGE_COUNT): Race {
+  if (!Number.isInteger(stageCount) || stageCount < MIN_STAGE_COUNT || stageCount > MAX_STAGE_COUNT) {
+    throw new RangeError(
+      `Stage count must be an integer between ${MIN_STAGE_COUNT} and ${MAX_STAGE_COUNT}.`,
+    )
+  }
+  return { stages: stageNumbers(stageCount).map(makeStage) }
+}
+
+/** Resize a race while retaining every stage that remains in range. */
+export function resizeRace(race: Race, stageCount: number): Race {
+  if (!Number.isInteger(stageCount) || stageCount < MIN_STAGE_COUNT || stageCount > MAX_STAGE_COUNT) {
+    throw new RangeError(
+      `Stage count must be an integer between ${MIN_STAGE_COUNT} and ${MAX_STAGE_COUNT}.`,
+    )
+  }
+  if (stageCount === race.stages.length) return race
+  if (stageCount < race.stages.length) return { stages: race.stages.slice(0, stageCount) }
+  return {
+    stages: [
+      ...race.stages,
+      ...stageNumbers(stageCount)
+        .slice(race.stages.length)
+        .map(makeStage),
+    ],
+  }
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -104,35 +133,12 @@ function variant(value: unknown): Variant | null {
   }
 }
 
-function segment(value: unknown): MandatorySegment | null {
-  const item = record(value)
-  if (!item) return null
-  const id = text(item.id, '')
-  const track = points(item.points)
-  if (!id || track.length < 2) return null
-  const origin = source(item.source)
-  return {
-    id,
-    name: text(item.name, 'Unnamed segment'),
-    filename: text(item.filename, 'unknown.gpx'),
-    createdAt: finite(item.createdAt, 0),
-    points: track,
-    ...(origin ? { source: origin } : {}),
-    ...(typeof item.stravaRouteId === 'string'
-      ? { stravaRouteId: item.stravaRouteId }
-      : {}),
-  }
-}
-
 function normalizeStage(value: unknown, number: number): Stage {
   const defaults = makeStage(number)
   const item = record(value)
   if (!item) return defaults
   const variants = Array.isArray(item.variants)
     ? item.variants.map(variant).filter((entry): entry is Variant => entry !== null)
-    : []
-  const segments = Array.isArray(item.segments)
-    ? item.segments.map(segment).filter((entry): entry is MandatorySegment => entry !== null)
     : []
   const requestedActive = typeof item.activeVariantId === 'string' ? item.activeVariantId : null
   const activeVariantId = variants.some((entry) => entry.id === requestedActive)
@@ -144,7 +150,6 @@ function normalizeStage(value: unknown, number: number): Stage {
     name: text(item.name, defaults.name),
     activeVariantId,
     variants,
-    segments,
   }
 }
 
@@ -152,6 +157,10 @@ function normalizeStage(value: unknown, number: number): Stage {
 export function normalizeRace(value: unknown): Race {
   const race = record(value)
   const rawStages = Array.isArray(race?.stages) ? race.stages : []
+  const stageCount =
+    rawStages.length >= MIN_STAGE_COUNT
+      ? Math.min(rawStages.length, MAX_STAGE_COUNT)
+      : DEFAULT_STAGE_COUNT
   const byNumber = new Map<number, unknown>()
   for (const value of rawStages) {
     const item = record(value)
@@ -159,7 +168,7 @@ export function normalizeRace(value: unknown): Race {
     if (Number.isInteger(number) && !byNumber.has(number)) byNumber.set(number, value)
   }
   return {
-    stages: STAGE_NUMBERS.map((number) => normalizeStage(byNumber.get(number), number)),
+    stages: stageNumbers(stageCount).map((number) => normalizeStage(byNumber.get(number), number)),
   }
 }
 
@@ -167,7 +176,7 @@ export function normalizeRace(value: unknown): Race {
 export function collectedStravaRouteIds(race: Race): Set<string> {
   const ids = new Set<string>()
   for (const stage of race.stages) {
-    for (const entry of [...stage.variants, ...stage.segments]) {
+    for (const entry of stage.variants) {
       if (entry.stravaRouteId) ids.add(entry.stravaRouteId)
     }
   }

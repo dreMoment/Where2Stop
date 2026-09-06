@@ -1,6 +1,6 @@
 import { openDB, type IDBPDatabase } from 'idb'
 import type { StravaRouteSummary } from '../shared/strava'
-import { emptyRace, normalizeRace } from './race'
+import { normalizeRace } from './race'
 import type { Race } from './types'
 
 const DB_NAME = 'race-stops'
@@ -40,33 +40,36 @@ function gpxKey(id: string): string {
 }
 
 export async function loadRace(): Promise<Race> {
-  const stored = await (await db()).get(STORE, RACE_KEY)
+  const database = await db()
+  const stored: unknown = await database.get(STORE, RACE_KEY)
   const race = normalizeRace(stored)
   if (stored !== undefined && JSON.stringify(stored) !== JSON.stringify(race)) {
     await saveRace(race)
+  }
+
+  // Mandatory segments were removed from the data model. Clean up their raw
+  // GPX blobs during migration, without risking a variant that happens to use
+  // the same ID in malformed legacy data.
+  if (stored && typeof stored === 'object' && 'stages' in stored && Array.isArray(stored.stages)) {
+    const liveIds = new Set(race.stages.flatMap((stage) => stage.variants.map((entry) => entry.id)))
+    const legacySegmentIds = stored.stages.flatMap((stage) => {
+      if (!stage || typeof stage !== 'object' || !('segments' in stage)) return []
+      const segments = stage.segments
+      if (!Array.isArray(segments)) return []
+      return segments.flatMap((segment) => {
+        if (!segment || typeof segment !== 'object' || !('id' in segment)) return []
+        return typeof segment.id === 'string' && !liveIds.has(segment.id) ? [segment.id] : []
+      })
+    })
+    await Promise.allSettled(
+      legacySegmentIds.map((id) => database.delete(STORE, gpxKey(id))),
+    )
   }
   return race
 }
 
 export async function saveRace(race: Race): Promise<void> {
   await (await db()).put(STORE, race, RACE_KEY)
-}
-
-export async function clearRace(): Promise<Race> {
-  const database = await db()
-  const keys = await database.getAllKeys(STORE)
-  await Promise.all(
-    keys
-      .filter(
-        (key) =>
-          typeof key === 'string' &&
-          (key === RACE_KEY || key === STRAVA_ROUTES_CACHE_KEY || key.startsWith('gpx:')),
-      )
-      .map((key) => database.delete(STORE, key)),
-  )
-  const race = emptyRace()
-  await saveRace(race)
-  return race
 }
 
 export async function saveGpxFile(entry: StoredGpx): Promise<void> {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clearRace, loadRace, saveRace } from './db'
-import { emptyRace } from './race'
+import { deleteGpxFile, loadRace, saveRace } from './db'
+import { emptyRace, resizeRace } from './race'
 import type { Race, Stage } from './types'
 
 export function useRaceStore() {
@@ -46,15 +46,23 @@ export function useRaceStore() {
     [updateRace],
   )
 
-  const resetRace = useCallback((): Promise<void> => {
+  const setStageCount = useCallback((count: number): Promise<void> => {
     const operation = writeQueueRef.current.then(async () => {
-      const empty = await clearRace()
-      raceRef.current = empty
-      setRace(empty)
+      const current = raceRef.current
+      if (!current) throw new Error('Race data is still loading.')
+      const removedGpxIds = current.stages
+        .slice(count)
+        .flatMap((stage) => stage.variants.map((entry) => entry.id))
+      const next = resizeRace(current, count)
+      if (next === current) return
+      await saveRace(next)
+      raceRef.current = next
+      setRace(next)
+      await Promise.allSettled(removedGpxIds.map(deleteGpxFile))
     })
     writeQueueRef.current = operation.catch(() => undefined)
     return operation
   }, [])
 
-  return { race, loadError, patchStage, resetRace }
+  return { race, loadError, patchStage, setStageCount }
 }

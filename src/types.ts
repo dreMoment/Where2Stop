@@ -31,23 +31,12 @@ export type Variant = {
   stravaRouteId?: string
 }
 
-export type MandatorySegment = {
-  id: string
-  name: string
-  filename: string
-  createdAt: number
-  points: TrackPoint[]
-  source?: 'upload' | 'strava'
-  stravaRouteId?: string
-}
-
 export type Stage = {
   id: string
   number: number
   name: string
   activeVariantId: string | null
   variants: Variant[]
-  segments: MandatorySegment[]
 }
 
 export type Race = {

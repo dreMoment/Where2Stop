@@ -1,24 +1,22 @@
 # Race Stops
 
-Offline phone app for a self-supported ultra. Upload stage GPX files (or import saved routes from Strava), keep extra variants when a mandatory segment appears, and pull drinking water and grocery stops from OpenStreetMap. Tracks and stops live in this browser for offline race day.
+Offline phone app for a self-supported ultra. Upload stage GPX files (or import saved routes from Strava), keep route variants, and automatically save drinking water and grocery stops from OpenStreetMap. Tracks and stops live in this browser for offline race day.
 
 ## Race-day workflow
 
 1. At home with signal, open the app and upload a GPX for each stage — or connect Strava and save a route locally. Add extra variants if you already have them.
-2. Open a variant and tap **FETCH WATER + GROCERY**. That queries OpenStreetMap along the track and saves the stops on the phone.
+2. When you add a GPX, the app automatically queries OpenStreetMap along the track and saves the stops on the phone.
 3. Open the map once on wifi so map tiles get cached for the bits you look at.
 4. Install the app on the phone (Add to Home Screen).
-5. During the race, if a mandatory segment GPX arrives, upload it on that stage (or pull it from Strava). Variants that cover it show **MATCH**. Set the matching one active.
-6. Tap **RIDE**. Start GPS. Next water and next groceries show up to **3** stops **ahead**. Upcoming also lists water and grocery stops from the **last 3 km** in case you want to turn back. Closed shops are grey. If you drift more than **250 m** off the GPX, the phone vibrates, beeps, and shows **OFF ROUTE** (mute if you meant to peel off).
+5. Tap **RIDE**. Start GPS. Next water and next groceries show up to **3** stops **ahead**. Upcoming also lists water and grocery stops from the **last 3 km** in case you want to turn back. Closed shops are grey. If you drift more than **250 m** off the GPX, the phone vibrates, beeps, and shows **OFF ROUTE** (mute if you meant to peel off).
 
 ## What you can upload
 
 - **Variant GPX** — a full option for that stage (A / B / C).
-- **Mandatory segment GPX** — the required piece you must pass. The app checks whether each variant comes within 250 m of that segment.
 - Multiple files at once.
 - **From Strava** — on a stage page, tap **FROM STRAVA**, connect once, pick a saved route. The app downloads the GPX via Strava `export_gpx`, parses it, and stores both the track points and the raw GPX XML in IndexedDB so you can ride offline afterward.
 
-The race is 5 stages (section 1→2, 2→3, 3→4, 4→5, 5→6). Rename a stage by editing the title on its page.
+Use **SETTINGS** on the home screen to choose between 1 and 20 stages. Rename a stage by editing the title on its page. Reducing the stage count deletes the removed stages and their saved routes after confirmation.
 
 ## Strava setup
 
@@ -49,7 +47,7 @@ Each stop card shows how far it is along the route, plus an arrow pointing towar
 ## Offline PWA
 
 - App shell is cached by a service worker.
-- GPX tracks, variants, mandatory segments, raw Strava GPX XML, and stops are in **IndexedDB**.
+- GPX tracks, variants, raw Strava GPX XML, and stops are in **IndexedDB**.
 - OSM map tiles use Cache First after you have viewed them.
 - Ride mode is a list first. Use it even if tiles never loaded.
 - `/api/*` is never hijacked by the offline shell (needed for Strava while online).
@@ -65,7 +63,7 @@ The app must be opened over **https** (PWA + GPS). Then:
 Then, still on wifi:
 
 1. Upload your stage GPX files (or import them from Strava).
-2. Open each variant and tap **FETCH WATER + GROCERY**.
+2. Wait for each GPX's automatic stop fetch to finish.
 3. Open the map once so tiles cache.
 4. Tap **RIDE** → **START GPS** and allow location.
 
@@ -134,4 +132,4 @@ npx vercel dev --listen 4731
 Shared Strava response types live in `shared/`, race-data normalization is isolated in
 `src/race.ts`, and pure route/GPX/hours behavior is covered under `tests/`.
 
-If Overpass is busy, wait and fetch again; already-saved stops stay put.
+If OpenStreetMap is temporarily busy, the GPX stays saved and the app shows the fetch error.

@@ -207,23 +207,6 @@ function pointAtAlong(
   }
 }
 
-export function coversSegment(
-  track: TrackPoint[],
-  segment: TrackPoint[],
-  maxM = 250,
-  minFrac = 0.8,
-): boolean {
-  if (segment.length === 0) return true
-  if (track.length === 0) return false
-  const located = withAlong(track)
-  const sampled = downsample(segment, 80)
-  let ok = 0
-  for (const p of sampled) {
-    if (nearestOnTrack(located, p.lat, p.lon).distM <= maxM) ok += 1
-  }
-  return ok / sampled.length >= minFrac
-}
-
 export type BBox = { s: number; w: number; n: number; e: number }
 
 export function chunkBboxes(

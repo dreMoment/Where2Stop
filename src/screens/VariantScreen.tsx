@@ -10,20 +10,12 @@ import type { Stage, Stop, Variant } from '../types'
 export function VariantScreen({
   stage,
   variant,
-  online,
-  fetching,
-  progress,
   onBack,
-  onFetch,
   onActivate,
 }: {
   stage: Stage
   variant: Variant
-  online: boolean
-  fetching: boolean
-  progress: string | null
   onBack: () => void
-  onFetch: () => void
   onActivate: () => void
 }) {
   const [filter, setFilter] = useState<StopFilter>('all')
@@ -52,13 +44,6 @@ export function VariantScreen({
         </BigButton>
       )}
 
-      <BigButton tone="dark" disabled={!online || fetching} onClick={onFetch}>
-        {fetching
-          ? progress ?? 'FETCHING…'
-          : online
-            ? 'FETCH WATER + GROCERY (OSM)'
-            : 'GO ONLINE TO FETCH STOPS'}
-      </BigButton>
       {variant.fetchError && (
         <p className="text-lg font-bold text-red-800 m-0">{variant.fetchError}</p>
       )}
@@ -75,7 +60,6 @@ export function VariantScreen({
         <MapView
           points={variant.points}
           stops={variant.stops}
-          segments={stage.segments}
           now={now}
           onStopClick={setSelectedStop}
         />
@@ -85,7 +69,8 @@ export function VariantScreen({
 
       {variant.stops.length === 0 && !variant.fetchedAt && (
         <p className="text-lg font-semibold">
-          No stops yet. Fetch while you have signal. Results stay on this phone.
+          No stops yet. Stops are fetched automatically when a GPX is added. Results stay on this
+          phone.
         </p>
       )}
       <StopList

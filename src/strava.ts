@@ -11,7 +11,7 @@ export type StravaSessionResponse = {
 const RETURN_STAGE_KEY = 'strava_return_stage'
 const RETURN_KIND_KEY = 'strava_return_kind'
 
-export type StravaImportKind = 'variant' | 'segment'
+export type StravaImportKind = 'variant'
 export type StravaCallbackResult = {
   connected: boolean
   error: string | null
@@ -51,12 +51,11 @@ export function rememberStravaReturn(stageId: string, kind: StravaImportKind) {
 
 export function consumeStravaReturn(): { stageId: string; kind: StravaImportKind } | null {
   const stageId = sessionStorage.getItem(RETURN_STAGE_KEY)
-  const kind = sessionStorage.getItem(RETURN_KIND_KEY)
   sessionStorage.removeItem(RETURN_STAGE_KEY)
   sessionStorage.removeItem(RETURN_KIND_KEY)
   if (!stageId) return null
-  if (kind !== 'variant' && kind !== 'segment') return { stageId, kind: 'variant' }
-  return { stageId, kind }
+  // Old sessions may still contain "segment". All route imports are variants now.
+  return { stageId, kind: 'variant' }
 }
 
 export function consumeStravaCallback(): StravaCallbackResult | null {

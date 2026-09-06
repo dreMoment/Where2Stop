@@ -110,7 +110,6 @@ export function StravaImportPanel({
     [visibleRoutes, normalizedQuery],
   )
 
-  const title = kind === 'variant' ? 'Import variant from Strava' : 'Import mandatory GPX from Strava'
   const showInitialLoading = loading && visibleRoutes.length === 0
 
   async function importRoute(route: StravaRouteSummary) {
@@ -144,7 +143,7 @@ export function StravaImportPanel({
     <div className="border-4 border-[#fc4c02] bg-[#fff7f2] p-3 flex flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-xl font-black m-0">{title}</h3>
+          <h3 className="text-xl font-black m-0">Import variant from Strava</h3>
           <p className="text-base font-semibold m-0 mt-1">
             Pick a saved Strava route. The GPX is downloaded and stored on this phone for offline use.
           </p>

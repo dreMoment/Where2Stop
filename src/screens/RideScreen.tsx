@@ -281,7 +281,6 @@ export function RideScreen({
           className="h-72 w-full border-4 border-black"
           points={variant.points}
           stops={variant.stops}
-          segments={stage.segments}
           user={gps}
           now={now}
           onStopClick={setSelectedStop}
