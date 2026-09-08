@@ -1,4 +1,4 @@
-# Race Stops
+# Where2Stop
 
 Offline phone app for a self-supported ultra. Upload stage GPX files (or import saved routes from Strava), keep route variants, and automatically save drinking water and grocery stops from OpenStreetMap. Tracks and stops live in this browser for offline race day.
 
@@ -20,14 +20,14 @@ Use **SETTINGS** on the home screen to choose between 1 and 20 stages. Rename a 
 
 ## Strava setup
 
-Strava token exchange needs a small Vercel API (under `/api`). Reuse the how2race / where2watt Strava app (client id `122429`) whose Authorization Callback Domain is **`where2watt.cc`** — Strava allows subdomains, so `race-stops.where2watt.cc` works.
+Strava token exchange needs a small Vercel API (under `/api`). Reuse the how2race / where2watt Strava app (client id `122429`) whose Authorization Callback Domain is **`where2watt.cc`** — Strava allows subdomains, so `where2stop.where2watt.cc` works.
 
-1. Production host: **https://race-stops.where2watt.cc** (attach this domain on the Vercel `race-stops` project; DNS already points at Vercel).
+1. Production host: **https://where2stop.where2watt.cc** (Vercel project `where2stop`; the previous host `race-stops.where2watt.cc` is kept for now).
 2. In the Vercel project, add env vars:
    - `STRAVA_CLIENT_ID`
    - `STRAVA_CLIENT_SECRET`
    - optional `STRAVA_SESSION_SECRET` (defaults to the client secret)
-3. Redeploy. OAuth redirect used by the app: `https://race-stops.where2watt.cc/api/auth/strava/callback`.
+3. Redeploy. OAuth redirect used by the app: `https://where2stop.where2watt.cc/api/auth/strava/callback`.
 
 Scopes requested: `read,read_all` (so private saved routes appear).
 
@@ -71,9 +71,9 @@ After that it keeps working with no signal. Stops and saved GPX live on the phon
 
 ### Deploy to Vercel (lasting public URL)
 
-Production is **https://race-stops.where2watt.cc** (also available at https://race-stops.vercel.app). Pushes to `main` deploy there automatically via the Vercel GitHub integration.
+Production is **https://where2stop.where2watt.cc** (also https://where2stop.vercel.app). Pushes to `main` deploy there automatically via the Vercel GitHub integration. The previous host **https://race-stops.where2watt.cc** is kept for now.
 
-Attach the custom domain in Vercel → Project → Settings → Domains → `race-stops.where2watt.cc`.
+Attach the custom domain in Vercel → Project → Settings → Domains → `where2stop.where2watt.cc`.
 
 Manual deploy still works if needed:
 
@@ -81,7 +81,7 @@ Manual deploy still works if needed:
 npm install
 npx vercel login
 npx vercel --prod
-npx vercel alias set <deployment-url> race-stops.where2watt.cc
+npx vercel alias set <deployment-url> where2stop.where2watt.cc
 ```
 
 Remember to set the Strava env vars on the Vercel project before expecting Connect with Strava to work.

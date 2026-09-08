@@ -55,7 +55,7 @@ const MOCK_ROUTES = [
 ]
 
 const MOCK_GPX = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="race-stops-mock">
+<gpx version="1.1" creator="where2stop-mock">
   <trk><name>Mock Route</name><trkseg>
     <trkpt lat="46.5" lon="6.5"><ele>400</ele></trkpt>
     <trkpt lat="46.51" lon="6.52"><ele>420</ele></trkpt>
@@ -145,8 +145,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'Race Stops',
-        short_name: 'RaceStops',
+        name: 'Where2Stop',
+        short_name: 'Where2Stop',
         description: 'Offline water and grocery planner for self-supported ultra cycling',
         theme_color: '#111111',
         background_color: '#ffffff',

@@ -1,11 +1,11 @@
 {
-  "name": "Race Stops",
+  "name": "Where2Stop",
   "install": "npm ci",
   "terminals": [
     {
       "name": "dev",
       "command": "npm run dev",
-      "description": "Vite dev server for the Race Stops PWA (http://localhost:4731)."
+      "description": "Vite dev server for the Where2Stop PWA (http://localhost:4731)."
     }
   ],
   "ports": [

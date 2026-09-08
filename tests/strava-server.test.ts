@@ -26,18 +26,18 @@ describe('Strava server helpers', () => {
   })
 
   it('escapes generated GPX and ignores malformed cookie encoding', () => {
-    expect(pointsToGpx('A&B <route>', [{ lat: 1, lon: 2 }])).toContain(
-      '<name>A&amp;B &lt;route&gt;</name>',
-    )
+    const gpx = pointsToGpx('A&B <route>', [{ lat: 1, lon: 2 }])
+    expect(gpx).toContain('<name>A&amp;B &lt;route&gt;</name>')
+    expect(gpx).toContain('creator="where2stop"')
     expect(parseCookieHeader('good=value; broken=%E0%A4%A')).toEqual({ good: 'value' })
   })
 
   it('validates the callback origin headers', () => {
     const request = {
-      headers: { host: 'race-stops.example', 'x-forwarded-proto': 'https' },
+      headers: { host: 'where2stop.example', 'x-forwarded-proto': 'https' },
       query: {},
     } as ApiRequest
-    expect(requestOrigin(request)).toBe('https://race-stops.example')
+    expect(requestOrigin(request)).toBe('https://where2stop.example')
     expect(() =>
       requestOrigin({ headers: { host: 'evil.example/path' }, query: {} } as ApiRequest),
     ).toThrow('Invalid host header')

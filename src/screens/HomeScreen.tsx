@@ -54,7 +54,7 @@ export function HomeScreen({
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden p-3">
       <div className="flex shrink-0 items-start justify-between gap-3">
-        <h1 className="text-4xl font-black leading-none m-0">Race stops</h1>
+        <h1 className="text-4xl font-black leading-none m-0">Where2Stop</h1>
         <button
           type="button"
           className="shrink-0 border-2 border-black bg-white px-3 py-2 text-sm font-black"

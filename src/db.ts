@@ -3,6 +3,8 @@ import type { StravaRouteSummary } from '../shared/strava'
 import { normalizeRace } from './race'
 import type { Race } from './types'
 
+// Internal storage id. Keep this stable — renaming IndexedDB wipes offline
+// GPX/stops on installed PWAs.
 const DB_NAME = 'race-stops'
 const STORE = 'kv'
 const RACE_KEY = 'race'
