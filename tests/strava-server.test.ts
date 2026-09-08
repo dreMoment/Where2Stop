@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiRequest } from '../lib/http'
 import {
+  LEGACY_OAUTH_STATE_COOKIE,
+  LEGACY_SESSION_COOKIE,
+  OAUTH_STATE_COOKIE,
+  SESSION_COOKIE,
   decodePolyline,
   parseCookieHeader,
   parseStravaJson,
@@ -26,18 +30,25 @@ describe('Strava server helpers', () => {
   })
 
   it('escapes generated GPX and ignores malformed cookie encoding', () => {
-    expect(pointsToGpx('A&B <route>', [{ lat: 1, lon: 2 }])).toContain(
-      '<name>A&amp;B &lt;route&gt;</name>',
-    )
+    const gpx = pointsToGpx('A&B <route>', [{ lat: 1, lon: 2 }])
+    expect(gpx).toContain('<name>A&amp;B &lt;route&gt;</name>')
+    expect(gpx).toContain('creator="where2stop"')
     expect(parseCookieHeader('good=value; broken=%E0%A4%A')).toEqual({ good: 'value' })
+  })
+
+  it('renames session cookies to where2stop and keeps the previous names for fallback', () => {
+    expect(SESSION_COOKIE).toBe('where2stop_strava_session')
+    expect(OAUTH_STATE_COOKIE).toBe('where2stop_strava_oauth_state')
+    expect(LEGACY_SESSION_COOKIE).toBe('race_stops_strava_session')
+    expect(LEGACY_OAUTH_STATE_COOKIE).toBe('race_stops_strava_oauth_state')
   })
 
   it('validates the callback origin headers', () => {
     const request = {
-      headers: { host: 'race-stops.example', 'x-forwarded-proto': 'https' },
+      headers: { host: 'where2stop.example', 'x-forwarded-proto': 'https' },
       query: {},
     } as ApiRequest
-    expect(requestOrigin(request)).toBe('https://race-stops.example')
+    expect(requestOrigin(request)).toBe('https://where2stop.example')
     expect(() =>
       requestOrigin({ headers: { host: 'evil.example/path' }, query: {} } as ApiRequest),
     ).toThrow('Invalid host header')

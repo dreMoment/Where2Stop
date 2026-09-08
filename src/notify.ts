@@ -61,7 +61,7 @@ export function notifyOffRoute(distM: number): void {
     const meters = distM >= 1000 ? `${(distM / 1000).toFixed(1)} km` : `${Math.round(distM)} m`
     const n = new Notification('OFF ROUTE', {
       body: `You are ${meters} off the track.`,
-      tag: 'race-stops-off-route',
+      tag: 'where2stop-off-route',
       silent: false,
     })
     window.setTimeout(() => n.close(), 8000)

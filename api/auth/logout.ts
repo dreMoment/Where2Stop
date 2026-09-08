@@ -1,5 +1,9 @@
 import type { ApiRequest, ApiResponse } from '../../lib/http.js'
-import { SESSION_COOKIE, clearCookie } from '../../lib/stravaServer.js'
+import {
+  LEGACY_SESSION_COOKIE,
+  SESSION_COOKIE,
+  clearCookie,
+} from '../../lib/stravaServer.js'
 
 export default function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {
@@ -8,5 +12,6 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
     return
   }
   clearCookie(res, req, SESSION_COOKIE)
+  clearCookie(res, req, LEGACY_SESSION_COOKIE)
   res.status(200).json({ ok: true })
 }
