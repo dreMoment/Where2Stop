@@ -3,8 +3,9 @@ import type { StravaRouteSummary } from '../shared/strava'
 import { normalizeRace } from './race'
 import type { Race } from './types'
 
-const DB_NAME = 'where2stop'
-const LEGACY_DB_NAME = 'race-stops'
+// Internal storage id. Keep this stable — renaming IndexedDB wipes offline
+// GPX/stops on installed PWAs.
+const DB_NAME = 'race-stops'
 const STORE = 'kv'
 const RACE_KEY = 'race'
 const STRAVA_ROUTES_CACHE_KEY = 'strava:routes'
@@ -21,55 +22,17 @@ export type StoredGpx = {
 
 let dbPromise: Promise<IDBPDatabase> | null = null
 
-async function copyLegacyDatabase(target: IDBPDatabase): Promise<void> {
-  if ((await target.count(STORE)) > 0) return
-
-  if (typeof indexedDB.databases === 'function') {
-    const listed = await indexedDB.databases()
-    if (!listed.some((entry) => entry.name === LEGACY_DB_NAME)) return
-  }
-
-  let legacy: IDBPDatabase | undefined
-  let createdEmpty = false
-  try {
-    legacy = await openDB(LEGACY_DB_NAME)
-    if (!legacy.objectStoreNames.contains(STORE)) {
-      createdEmpty = true
-      return
-    }
-    const keys = await legacy.getAllKeys(STORE)
-    if (keys.length === 0) {
-      createdEmpty = typeof indexedDB.databases !== 'function'
-      return
-    }
-    const source = legacy
-    const values = await Promise.all(keys.map((key) => source.get(STORE, key)))
-    const tx = target.transaction(STORE, 'readwrite')
-    await Promise.all(keys.map((key, index) => tx.store.put(values[index], key)))
-    await tx.done
-  } catch {
-    // No usable pre-rename database — start fresh under Where2Stop.
-  } finally {
-    legacy?.close()
-    if (createdEmpty) indexedDB.deleteDatabase(LEGACY_DB_NAME)
-  }
-}
-
 function db() {
   if (!dbPromise) {
-    dbPromise = (async () => {
-      const database = await openDB(DB_NAME, DB_VERSION, {
-        upgrade(next, oldVersion) {
-          if (!next.objectStoreNames.contains(STORE)) {
-            next.createObjectStore(STORE)
-          }
-          // v2 keeps using the same kv store for raw GPX blobs keyed by gpx:<id>
-          void oldVersion
-        },
-      })
-      await copyLegacyDatabase(database)
-      return database
-    })()
+    dbPromise = openDB(DB_NAME, DB_VERSION, {
+      upgrade(database, oldVersion) {
+        if (!database.objectStoreNames.contains(STORE)) {
+          database.createObjectStore(STORE)
+        }
+        // v2 keeps using the same kv store for raw GPX blobs keyed by gpx:<id>
+        void oldVersion
+      },
+    })
   }
   return dbPromise
 }

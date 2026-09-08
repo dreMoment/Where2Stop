@@ -22,7 +22,7 @@ Use **SETTINGS** on the home screen to choose between 1 and 20 stages. Rename a 
 
 Strava token exchange needs a small Vercel API (under `/api`). Reuse the how2race / where2watt Strava app (client id `122429`) whose Authorization Callback Domain is **`where2watt.cc`** — Strava allows subdomains, so `where2stop.where2watt.cc` works.
 
-1. Production host: **https://where2stop.where2watt.cc** (attach this domain on the Vercel project; DNS is handled separately).
+1. Production host: **https://where2stop.where2watt.cc** (Vercel project `where2stop`; the previous host `race-stops.where2watt.cc` is kept for now).
 2. In the Vercel project, add env vars:
    - `STRAVA_CLIENT_ID`
    - `STRAVA_CLIENT_SECRET`
@@ -71,9 +71,9 @@ After that it keeps working with no signal. Stops and saved GPX live on the phon
 
 ### Deploy to Vercel (lasting public URL)
 
-Production is **https://where2stop.where2watt.cc** (also available at https://where2stop.vercel.app once the Vercel project name matches). Pushes to `main` deploy there automatically via the Vercel GitHub integration.
+Production is **https://where2stop.where2watt.cc** (also https://where2stop.vercel.app). Pushes to `main` deploy there automatically via the Vercel GitHub integration. The previous host **https://race-stops.where2watt.cc** is kept for now.
 
-Attach the custom domain in Vercel → Project → Settings → Domains → `where2stop.where2watt.cc`. DNS and Vercel project settings are handled separately from this app rename.
+Attach the custom domain in Vercel → Project → Settings → Domains → `where2stop.where2watt.cc`.
 
 Manual deploy still works if needed:
 

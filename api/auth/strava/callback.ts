@@ -1,6 +1,5 @@
 import type { ApiRequest, ApiResponse } from '../../../lib/http.js'
 import {
-  LEGACY_OAUTH_STATE_COOKIE,
   OAUTH_STATE_COOKIE,
   callbackUrl,
   clearCookie,
@@ -21,7 +20,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const origin = requestOrigin(req)
   const fail = (message: string) => {
     clearCookie(res, req, OAUTH_STATE_COOKIE)
-    clearCookie(res, req, LEGACY_OAUTH_STATE_COOKIE)
     res.writeHead(307, {
       Location: `${origin}/?strava_error=${encodeURIComponent(message)}`,
     })
@@ -46,9 +44,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const cookies = readCookies(req)
-  const expected = cookies[OAUTH_STATE_COOKIE] || cookies[LEGACY_OAUTH_STATE_COOKIE]
+  const expected = cookies[OAUTH_STATE_COOKIE]
   clearCookie(res, req, OAUTH_STATE_COOKIE)
-  clearCookie(res, req, LEGACY_OAUTH_STATE_COOKIE)
   if (!expected || expected !== state) {
     fail('OAuth state mismatch. Try connecting again.')
     return

@@ -2,10 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { StravaAthlete, StravaRouteSummary } from '../shared/strava.js'
 import type { ApiRequest, ApiResponse } from './http.js'
 
-export const SESSION_COOKIE = 'where2stop_strava_session'
-export const OAUTH_STATE_COOKIE = 'where2stop_strava_oauth_state'
-export const LEGACY_SESSION_COOKIE = 'race_stops_strava_session'
-export const LEGACY_OAUTH_STATE_COOKIE = 'race_stops_strava_oauth_state'
+export const SESSION_COOKIE = 'race_stops_strava_session'
+export const OAUTH_STATE_COOKIE = 'race_stops_strava_oauth_state'
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 30
 
 export type StravaSession = {
@@ -123,12 +121,10 @@ export function clearCookie(res: ApiResponse, req: ApiRequest, name: string) {
 
 export function writeSession(res: ApiResponse, req: ApiRequest, session: StravaSession) {
   setCookie(res, req, SESSION_COOKIE, seal(session), SESSION_MAX_AGE_SEC)
-  clearCookie(res, req, LEGACY_SESSION_COOKIE)
 }
 
 export function readSession(req: ApiRequest): StravaSession | null {
-  const cookies = readCookies(req)
-  const raw = cookies[SESSION_COOKIE] || cookies[LEGACY_SESSION_COOKIE]
+  const raw = readCookies(req)[SESSION_COOKIE]
   if (!raw) return null
   const session = open<StravaSession>(raw)
   if (!session?.accessToken || !session.refreshToken || !session.athlete?.id) return null
