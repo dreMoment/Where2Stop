@@ -107,3 +107,18 @@ export function TopBar({
     </div>
   )
 }
+
+/** "46.6 km · 6 water · 5 grocery" that wraps between facts, never inside one. */
+export function Facts({ items, className = '' }: { items: Array<string | null | false | undefined>; className?: string }) {
+  const parts = items.filter((item): item is string => Boolean(item))
+  return (
+    <span className={className}>
+      {parts.map((part, index) => (
+        <span key={`${index}-${part}`} className="inline-block whitespace-nowrap">
+          {index > 0 ? <span aria-hidden>&nbsp;·&nbsp;</span> : null}
+          {part}
+        </span>
+      ))}
+    </span>
+  )
+}

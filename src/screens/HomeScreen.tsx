@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BigButton } from '../components/BigButton'
+import { BigButton, Facts } from '../components/BigButton'
 import { formatKm } from '../geo'
 import { MAX_STAGE_COUNT, MIN_STAGE_COUNT } from '../race'
 import type { Race } from '../types'
@@ -124,9 +124,14 @@ export function HomeScreen({
                           {active ? active.name : 'No active route'}
                         </div>
                         <div className="mt-0.5 text-base font-semibold text-neutral-700">
-                          {active ? `${formatKm(active.distanceKm)} · ` : ''}
-                          {water} water · {grocery} grocery
-                          {stage.variants.length > 1 ? ` · ${stage.variants.length} variants` : ''}
+                          <Facts
+                            items={[
+                              active && formatKm(active.distanceKm),
+                              `${water} water`,
+                              `${grocery} grocery`,
+                              stage.variants.length > 1 && `${stage.variants.length} variants`,
+                            ]}
+                          />
                         </div>
                       </>
                     )}
@@ -174,6 +179,7 @@ export function HomeScreen({
               </button>
               <input
                 id="stage-count"
+                autoFocus
                 type="number"
                 inputMode="numeric"
                 min={MIN_STAGE_COUNT}

@@ -152,8 +152,10 @@ html body .leaflet-control-attribution {
 }
 
 .stop-pin--closed {
-  background: #d4d4d4 linear-gradient(to top right, transparent 45%, #000 45%, #000 55%, transparent 55%);
+  background: #d4d4d4;
   color: #000;
+  border-radius: 0;
+  font-size: 15px;
 }
 
 .stop-pin--sm {
@@ -196,4 +198,11 @@ html body .leaflet-control-attribution {
 html body .leaflet-bar a.map-locate {
   font-size: 15px;
   letter-spacing: 0.02em;
+}
+
+.stop-pin--lg {
+  width: 36px;
+  height: 36px;
+  border-width: 4px;
+  font-size: 17px;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BigButton, TopBar } from '../components/BigButton'
+import { BigButton, Facts, TopBar } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopList } from '../components/StopList'
 import { StopFilters, type StopFilter } from '../components/StopFilters'
@@ -44,11 +44,13 @@ export function VariantScreen({
         )}
         <h1 className="m-0 text-3xl font-black leading-tight">{variant.name}</h1>
         <p className="m-0 mt-1 text-lg font-bold">
-          {formatKm(variant.distanceKm)} · {water} water · {grocery} grocery
+          <Facts items={[formatKm(variant.distanceKm), `${water} water`, `${grocery} grocery`]} />
         </p>
         <p className="m-0 mt-1 text-sm font-semibold text-neutral-700">
-          {variant.fetchedAt ? `Stops saved ${formatSavedAt(variant.fetchedAt)} · ` : ''}
-          {variant.source === 'strava' ? 'from Strava' : variant.filename}
+          {variant.fetchedAt ? `Stops saved ${formatSavedAt(variant.fetchedAt)}` : 'Stops not fetched yet'}
+          <span className="block break-all">
+            {variant.source === 'strava' ? 'Imported from Strava' : `File: ${variant.filename}`}
+          </span>
         </p>
       </div>
       {!isActive && (
@@ -76,7 +78,7 @@ export function VariantScreen({
       </div>
       {showMap && !selectedStop && (
         <MapView
-          className="h-80 w-full border-4 border-black"
+          className="h-56 w-full border-4 border-black"
           points={variant.points}
           stops={variant.stops}
           now={now}

@@ -5,6 +5,7 @@ import { openingState } from '../hours'
 import { addRouteDirectionArrows } from '../leafletRoute'
 import { youPulseMarker } from '../leafletYou'
 import { escapeHtml, osmTileLayer } from '../map'
+import { endIcon, stopIcon } from '../leafletStops'
 import type { Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -13,42 +14,29 @@ type Props = {
   user?: { lat: number; lon: number } | null
   /** Frame the map tightly around the rider. Re-applied whenever it turns on. */
   focusUser?: boolean
+  /** With a rider position, the first view frames the rider plus these points. */
+  focusPoints?: Array<{ lat: number; lon: number }>
   className?: string
   now?: Date
   onStopClick?: (stop: Stop) => void
 }
 
-/**
- * Stop pin: water is a round pin with a drop, grocery a square pin with a
- * basket letter. Closed shops are grey with a diagonal strike. The 40px box
- * around the visible 26px pin is the tap target.
- */
-function stopIcon(stop: Stop, closed: boolean): L.DivIcon {
-  const kind = closed ? 'closed' : stop.type
-  const glyph = stop.type === 'water' ? 'W' : 'G'
-  return L.divIcon({
-    className: 'stop-pin-hit',
-    html: `<span class="stop-pin stop-pin--${kind} stop-pin--${stop.type}" aria-hidden="true">${glyph}</span>`,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
-  })
-}
-
-function endIcon(label: 'S' | 'F'): L.DivIcon {
-  return L.divIcon({
-    className: 'route-end-hit',
-    html: `<span class="route-end route-end--${label === 'S' ? 'start' : 'finish'}" aria-hidden="true">${label}</span>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-  })
-}
-
-export function MapView({ points, stops, user, focusUser = false, className, now, onStopClick }: Props) {
+export function MapView({
+  points,
+  stops,
+  user,
+  focusUser = false,
+  focusPoints,
+  className,
+  now,
+  onStopClick,
+}: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
   const userRef = useRef<{ lat: number; lon: number } | null>(null)
   const locateRef = useRef<HTMLAnchorElement | null>(null)
+  const routeBoundsRef = useRef<L.LatLngBounds | null>(null)
   /** Keep pan/zoom until the map is closed (unmounted). */
   const hasFittedRef = useRef(false)
 
@@ -80,6 +68,17 @@ export function MapView({ points, stops, user, focusUser = false, className, now
           if (u) map.setView([u.lat, u.lon], Math.max(map.getZoom(), 15))
         })
         locateRef.current = button
+        const whole = L.DomUtil.create('a', 'map-locate', bar)
+        whole.href = '#'
+        whole.role = 'button'
+        whole.title = 'Show the whole route'
+        whole.setAttribute('aria-label', 'Show the whole route')
+        whole.textContent = 'ALL'
+        L.DomEvent.on(whole, 'click', (event) => {
+          L.DomEvent.preventDefault(event)
+          const bounds = routeBoundsRef.current
+          if (bounds?.isValid()) map.fitBounds(bounds.pad(0.08))
+        })
         return bar
       },
     })
@@ -103,10 +102,8 @@ export function MapView({ points, stops, user, focusUser = false, className, now
   useEffect(() => {
     userRef.current = user ?? null
     const button = locateRef.current
-    if (button) {
-      button.classList.toggle('leaflet-disabled', !user)
-      button.setAttribute('aria-disabled', user ? 'false' : 'true')
-    }
+    // Only offer "centre on me" once there is a position to centre on.
+    if (button) button.style.display = user ? '' : 'none'
   }, [user])
 
   useEffect(() => {
@@ -133,8 +130,20 @@ export function MapView({ points, stops, user, focusUser = false, className, now
       addRouteDirectionArrows(group, points, stops)
       const first = points[0]!
       const last = points[points.length - 1]!
-      L.marker([first.lat, first.lon], { icon: endIcon('S'), interactive: false, pane: 'stops' }).addTo(group)
-      L.marker([last.lat, last.lon], { icon: endIcon('F'), interactive: false, pane: 'stops' }).addTo(group)
+      L.marker([first.lat, first.lon], {
+        icon: endIcon('S'),
+        interactive: false,
+        keyboard: false,
+        pane: 'stops',
+        zIndexOffset: -500,
+      }).addTo(group)
+      L.marker([last.lat, last.lon], {
+        icon: endIcon('F'),
+        interactive: false,
+        keyboard: false,
+        pane: 'stops',
+        zIndexOffset: -500,
+      }).addTo(group)
       bounds.extend(line.getBounds())
     }
 
@@ -158,6 +167,7 @@ export function MapView({ points, stops, user, focusUser = false, className, now
       marker.addTo(group)
       bounds.extend([stop.lat, stop.lon])
     }
+    routeBoundsRef.current = bounds
 
     if (user) {
       youPulseMarker(user.lat, user.lon, 'rider').addTo(group)
@@ -167,6 +177,10 @@ export function MapView({ points, stops, user, focusUser = false, className, now
     if (!hasFittedRef.current) {
       if (focusUser && user) {
         map.setView([user.lat, user.lon], 15, { animate: false })
+      } else if (user && focusPoints && focusPoints.length > 0) {
+        const near = L.latLngBounds([[user.lat, user.lon]])
+        for (const p of focusPoints) near.extend([p.lat, p.lon])
+        map.fitBounds(near.pad(0.25), { animate: false, maxZoom: 15 })
       } else if (bounds.isValid()) {
         map.fitBounds(bounds.pad(0.12), { animate: false })
       } else {
@@ -175,7 +189,7 @@ export function MapView({ points, stops, user, focusUser = false, className, now
       hasFittedRef.current = true
     }
     setTimeout(() => map.invalidateSize(), 50)
-  }, [points, stops, user, focusUser, now, onStopClick])
+  }, [points, stops, user, focusUser, focusPoints, now, onStopClick])
 
   return (
     <div className="flex flex-col gap-1">
@@ -188,7 +202,7 @@ export function MapView({ points, stops, user, focusUser = false, className, now
           <span className="stop-pin stop-pin--grocery stop-pin--sm">G</span> Grocery
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="stop-pin stop-pin--closed stop-pin--grocery stop-pin--sm">G</span> Closed
+          <span className="stop-pin stop-pin--grocery stop-pin--closed stop-pin--sm">✕</span> Closed now
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="route-end route-end--start route-end--sm">S</span>/

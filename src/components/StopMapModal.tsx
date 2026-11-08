@@ -7,6 +7,8 @@ import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
 import { osmTileLayer } from '../map'
 import { StopTypeTag } from './StopList'
+import { addRouteDirectionArrows } from '../leafletRoute'
+import { stopIcon } from '../leafletStops'
 import { stopFacts } from '../stopText'
 import type { Stop, TrackPoint } from '../types'
 
@@ -91,7 +93,6 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
     if (!map || !overlay) return
 
     const { stop: s, points: pts, user: u } = contextRef.current
-    const color = s.type === 'water' ? '#1d4ed8' : '#15803d'
 
     overlay.clearLayers()
 
@@ -102,13 +103,14 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
       ).addTo(overlay)
     }
 
-    L.circleMarker([s.lat, s.lon], {
-      radius: 16,
-      color: '#111',
-      weight: 4,
-      fillColor: color,
-      fillOpacity: 1,
+    addRouteDirectionArrows(overlay, pts, [s])
+    const closedNow =
+      s.type === 'grocery' && openingState(s.openingHours, new Date()).status === 'closed'
+    L.marker([s.lat, s.lon], {
+      icon: stopIcon(s, closedNow, true),
       interactive: false,
+      keyboard: false,
+      zIndexOffset: 500,
     }).addTo(overlay)
 
     if (u) {
@@ -287,6 +289,11 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
               {stop.name}
             </h2>
             <p className="m-0 mt-0.5 text-base font-bold">{stopFacts(stop, track)}</p>
+            {hours?.raw && (
+              <p className="m-0 break-words text-sm font-semibold text-neutral-700">
+                Hours: {hours.raw}
+              </p>
+            )}
           </div>
           <button
             ref={closeRef}

@@ -1,6 +1,6 @@
 import type { Stop, StopType, TrackPoint } from '../types'
 import { type LocatedPoint } from '../geo'
-import { detourText, formatShort, sideLabel, stopFacts } from '../stopText'
+import { detourText, formatDist, formatShort, sideLabel, stopFacts } from '../stopText'
 import { openingState } from '../hours'
 import { formatReach, isBehind, reachKm, visibleStops } from '../reach'
 
@@ -82,6 +82,8 @@ export function StopCard({
   now,
   huge = false,
   tagLabel,
+  badge,
+  distanceLabel = 'to reach',
   track,
   user,
   onClick,
@@ -92,6 +94,10 @@ export function StopCard({
   huge?: boolean
   /** Replaces the WATER/GROCERY tag text, e.g. "NEXT WATER". */
   tagLabel?: string
+  /** Small black badge next to the tag, e.g. "COMES FIRST". */
+  badge?: string
+  /** Says what the big number is measured from. */
+  distanceLabel?: string
   track?: LocatedPoint[]
   user?: TrackPoint | null
   onClick?: (stop: Stop) => void
@@ -109,8 +115,12 @@ export function StopCard({
       ? 'bg-[#dbeafe] border-black'
       : 'bg-[#dcfce7] border-black'
 
+  const totalKm = fromKm != null ? reachKm(stop, fromKm) : 0
+  const onRouteKm = fromKm != null ? Math.abs(stop.alongKm - fromKm) : 0
+  const mainText = reach ? `${formatDist(totalKm)}${reach.back ? ' behind' : ''}` : null
+  // Only repeat the on-route distance when it differs enough to matter.
   const routeLine = reach
-    ? `${formatShort(Math.abs(stop.alongKm - (fromKm ?? 0)))}${reach.back ? ' back' : ''} on route · ${detourText(stop, track)}`
+    ? `${totalKm - onRouteKm >= 0.5 ? `${formatShort(onRouteKm)} on route · ` : ''}${detourText(stop, track)}`
     : stopFacts(stop, track)
   const hoursText = hours
     ? hours.status === 'unknown'
@@ -119,7 +129,7 @@ export function StopCard({
     : null
   const spoken = [
     `${stop.name}, ${stop.type}${closed ? ', closed' : ''}`,
-    reach ? `${reach.main} to reach` : `km ${stop.alongKm.toFixed(1)}`,
+    reach ? `${mainText} ${reach.back ? '' : distanceLabel}`.trim() : `km ${stop.alongKm.toFixed(1)}`,
     hoursText,
     'Open map',
   ]
@@ -150,6 +160,11 @@ export function StopCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <StopTypeTag type={stop.type} label={tagLabel} />
+            {badge && (
+              <span className="inline-block border-2 border-black bg-[#fde047] px-1.5 py-0 text-sm font-black text-black">
+                {badge}
+              </span>
+            )}
             {closed && (
               <span className="inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
                 CLOSED
@@ -157,12 +172,19 @@ export function StopCard({
             )}
           </div>
           {reach && (
-            <div className="mt-2 flex items-baseline gap-2 font-black leading-none">
-              <span className={`tabular-nums ${huge ? 'text-5xl' : 'text-4xl'}`}>{reach.main}</span>
-              {!reach.back && <span className="text-base text-neutral-800">to reach</span>}
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-2 font-black leading-none">
+              <span className={`tabular-nums ${huge ? 'text-5xl' : 'text-4xl'}`}>{mainText}</span>
+              {!reach.back && <span className="text-base text-neutral-800">{distanceLabel}</span>}
             </div>
           )}
-          <div className="mt-1.5 text-xl font-black leading-tight">{stop.name}</div>
+          <div className="mt-1.5 flex items-start justify-between gap-2">
+            <span className="text-xl font-black leading-tight">{stop.name}</span>
+            {onClick && arrowDeg == null && (
+              <span className="shrink-0 text-2xl font-black leading-none" aria-hidden>
+                →
+              </span>
+            )}
+          </div>
           <div className="mt-0.5 text-base font-bold text-neutral-800">{routeLine}</div>
         </div>
         {reach && arrowDeg != null && (
@@ -172,24 +194,13 @@ export function StopCard({
           </div>
         )}
       </div>
-      {(hours || onClick) && (
-        <div
-          className={`mt-2 flex items-end justify-between gap-3 ${hours ? 'border-t-2 border-black/20 pt-2' : ''}`}
-        >
-          <div className="min-w-0">
-            {hours && (
-              <div className={`text-lg font-black ${hours.status === 'unknown' ? 'text-neutral-800' : ''}`}>
-                {hoursText}
-              </div>
-            )}
-            {hours?.raw && (!huge || hours.status === 'unknown') && (
-              <div className="break-words text-sm font-semibold text-neutral-700">{hours.raw}</div>
-            )}
+      {hours && (
+        <div className="mt-2 border-t-2 border-black/20 pt-2">
+          <div className={`text-lg font-black ${hours.status === 'unknown' ? 'text-neutral-800' : ''}`}>
+            {hoursText}
           </div>
-          {onClick && (
-            <span className="shrink-0 text-sm font-black" aria-hidden>
-              MAP →
-            </span>
+          {hours.raw && hours.status === 'unknown' && !huge && (
+            <div className="break-words text-sm font-semibold text-neutral-700">{hours.raw}</div>
           )}
         </div>
       )}

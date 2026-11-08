@@ -6,6 +6,7 @@ import { StopFilters, type StopFilter } from '../components/StopFilters'
 import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, nearestOnTrack, withAlong, type LocatedPoint } from '../geo'
 import { openingState } from '../hours'
+import { formatDist } from '../stopText'
 import {
   beepOffRoute,
   ensureNotifyPermission,
@@ -62,6 +63,7 @@ export function RideScreen({
   const [showVariantPicker, setShowVariantPicker] = useState(false)
   const [focusRider, setFocusRider] = useState(false)
   const mapRef = useRef<HTMLDivElement>(null)
+  const offMapRef = useRef<HTMLDivElement>(null)
   const offStreak = useRef(0)
   const wasOff = useRef(false)
   const lastAlertAt = useRef(0)
@@ -227,18 +229,48 @@ export function RideScreen({
   const groceryHero = nextOpenGrocery ?? nextGroceries[0]
   const heroIds = new Set([nextWaters[0]?.osmId, groceryHero?.osmId].filter(Boolean))
   const later = [...nextWaters, ...groceryWindow]
-    .filter((stop) => !heroIds.has(stop.osmId) && !skippedClosed.includes(stop))
+    .filter((stop) => !heroIds.has(stop.osmId) && !isClosed(stop))
     .sort((a, b) => a.alongKm - b.alongKm)
     .slice(0, 4)
+  const waterHero = nextWaters[0]
+  const groceryHeroUnknown =
+    groceryHero != null && groceryHero.type === 'grocery' &&
+    openingState(groceryHero.openingHours, now).status === 'unknown'
+  const confirmedOpen = groceryHeroUnknown
+    ? groceryWindow.find(
+        (stop) =>
+          stop.alongKm > groceryHero!.alongKm &&
+          openingState(stop.openingHours, now).status === 'open',
+      )
+    : undefined
+  const firstId =
+    waterHero && groceryHero
+      ? reachKm(waterHero, fromKm) <= reachKm(groceryHero, fromKm)
+        ? waterHero.osmId
+        : groceryHero.osmId
+      : null
+  const distanceLabel = !watching
+    ? 'from stage start'
+    : offRoute
+      ? 'from nearest route point'
+      : 'to reach'
   const aheadCount = visibleStops(variant.stops, filter, fromKm).filter(
     (stop) => !isBehind(stop, fromKm),
   ).length
   const passed = visibleStops(variant.stops, filter, fromKm).some((stop) => isBehind(stop, fromKm))
 
+  const focusPoints = useMemo(
+    () => [waterHero, groceryHero].filter((stop): stop is Stop => stop != null),
+    // Stable while the hero stops stay the same.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [waterHero?.osmId, groceryHero?.osmId],
+  )
+
   function openMap(focus: boolean) {
     setFocusRider(focus)
     setShowMap(true)
-    window.setTimeout(() => mapRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50)
+    const target = offRoute ? offMapRef : mapRef
+    window.setTimeout(() => target.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50)
   }
 
   return (
@@ -336,17 +368,13 @@ export function RideScreen({
           role="alert"
           aria-live="assertive"
         >
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-2xl font-black leading-none">OFF ROUTE</span>
-            <span className="text-xl font-black tabular-nums">{formatKm(along.distM / 1000)} away</span>
-          </div>
-          <p className="m-0 mt-1 text-base font-bold">
-            Stop distances below are from the nearest point on the route
-            {alertsMuted ? ' · alerts muted' : ''}.
+          <div className="text-2xl font-black leading-none">OFF ROUTE</div>
+          <p className="m-0 mt-1 text-xl font-black tabular-nums">
+            {formatKm(along.distM / 1000)} from the track{alertsMuted ? ' · alerts muted' : ''}
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <BigButton size="md" tone="plain" align="center" onClick={() => openMap(true)}>
-              SHOW ROUTE
+              SHOW MAP
             </BigButton>
             <BigButton size="md" tone="plain" align="center" onClick={() => muteAlerts(!alertsMuted)}>
               {alertsMuted ? 'UNMUTE' : 'MUTE'}
@@ -354,6 +382,7 @@ export function RideScreen({
           </div>
         </div>
       )}
+      <div ref={offMapRef} className="scroll-mt-24" />
       {offRoute && showMap && !selectedStop && (
         <MapView
           className="h-80 w-full border-4 border-black"
@@ -369,7 +398,9 @@ export function RideScreen({
       <NextHero
         title="Next water"
         tag="NEXT WATER"
-        stop={nextWaters[0]}
+        badge={firstId && firstId === waterHero?.osmId ? 'COMES FIRST' : undefined}
+        distanceLabel={distanceLabel}
+        stop={waterHero}
         fromKm={fromKm}
         now={now}
         track={track}
@@ -378,25 +409,35 @@ export function RideScreen({
       />
       <NextHero
         title="Next open grocery"
-        tag={
-          nextOpenGrocery && openingState(nextOpenGrocery.openingHours, now).status === 'open'
-            ? 'NEXT OPEN GROCERY'
-            : 'NEXT GROCERY'
-        }
-        stop={nextOpenGrocery ?? nextGroceries[0]}
+        tag="NEXT GROCERY"
+        badge={firstId && firstId === groceryHero?.osmId ? 'COMES FIRST' : undefined}
+        distanceLabel={distanceLabel}
+        stop={groceryHero}
         fromKm={fromKm}
         now={now}
         track={track}
         user={gps}
         onStopClick={setSelectedStop}
       />
+      {confirmedOpen && (
+        <button
+          type="button"
+          onClick={() => setSelectedStop(confirmedOpen)}
+          className="-mt-1 min-h-11 cursor-pointer border-0 bg-transparent p-0 text-left text-base font-bold"
+        >
+          Hours unknown there · next confirmed open:{' '}
+          <span className="font-black underline underline-offset-4">
+            {confirmedOpen.name} ({formatDist(reachKm(confirmedOpen, fromKm))})
+          </span>
+        </button>
+      )}
       {skippedClosed.length > 0 && (
         <p className="m-0 -mt-1 text-base font-bold text-neutral-800">
           Skipped as closed now:{' '}
           {skippedClosed.map((stop, index) => (
             <span key={stop.osmId}>
               {index > 0 ? ', ' : ''}
-              {stop.name} ({formatKm(reachKm(stop, fromKm))})
+              {stop.name} ({formatDist(reachKm(stop, fromKm))})
             </span>
           ))}
         </p>
@@ -413,8 +454,8 @@ export function RideScreen({
                   onClick={() => setSelectedStop(stop)}
                   className="flex min-h-12 w-full cursor-pointer items-center gap-3 border-0 border-b-2 border-black/20 bg-transparent px-0 text-left"
                 >
-                  <span className="w-24 shrink-0 whitespace-nowrap text-lg font-black tabular-nums">
-                    {formatKm(reachKm(stop, fromKm))}
+                  <span className="min-w-[4.75rem] shrink-0 whitespace-nowrap text-right text-lg font-black tabular-nums">
+                    {formatDist(reachKm(stop, fromKm))}
                   </span>
                   <span
                     aria-hidden
@@ -422,7 +463,7 @@ export function RideScreen({
                   >
                     {stop.type === 'water' ? 'W' : 'G'}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-base font-bold">
+                  <span className="line-clamp-2 min-w-0 flex-1 text-base font-bold leading-tight">
                     <span className="sr-only">{stop.type}: </span>
                     {stop.name}
                   </span>
@@ -457,6 +498,7 @@ export function RideScreen({
           stops={variant.stops}
           user={gps}
           focusUser={focusRider}
+          focusPoints={focusPoints}
           now={now}
           onStopClick={setSelectedStop}
         />
@@ -473,7 +515,7 @@ export function RideScreen({
         <>
           <StopFilters value={filter} onChange={setFilter} />
           <StopList
-            stops={variant.stops.filter((stop) => !heroIds.has(stop.osmId) || filter !== 'all')}
+            stops={variant.stops}
             filter={filter}
             fromKm={fromKm}
             section="ahead"
@@ -527,6 +569,8 @@ function gpsErrorText(err: GeolocationPositionError): string {
 function NextHero({
   title,
   tag,
+  badge,
+  distanceLabel,
   stop,
   fromKm,
   now,
@@ -536,6 +580,8 @@ function NextHero({
 }: {
   title: string
   tag: string
+  badge?: string
+  distanceLabel: string
   stop: Stop | undefined
   fromKm: number
   now: Date
@@ -549,6 +595,8 @@ function NextHero({
         <StopCard
           stop={stop}
           tagLabel={tag}
+          badge={badge}
+          distanceLabel={distanceLabel}
           fromKm={fromKm}
           now={now}
           huge

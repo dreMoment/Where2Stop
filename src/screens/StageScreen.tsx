@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BigButton, FileButton, TopBar } from '../components/BigButton'
+import { BigButton, Facts, FileButton, TopBar } from '../components/BigButton'
 import { StravaImportPanel } from '../components/StravaImport'
 import { formatKm } from '../geo'
 import type { StravaImportKind } from '../strava'
@@ -105,8 +105,14 @@ export function StageScreen({
                 )}
                 <span className="block text-2xl font-black leading-tight">{v.name}</span>
                 <span className="mt-1 block text-base font-semibold text-neutral-800">
-                  {formatKm(v.distanceKm)} · {water} water · {grocery} grocery
-                  {v.source === 'strava' ? ' · from Strava' : ''}
+                  <Facts
+                    items={[
+                      formatKm(v.distanceKm),
+                      `${water} water`,
+                      `${grocery} grocery`,
+                      v.source === 'strava' && 'from Strava',
+                    ]}
+                  />
                 </span>
                 {v.fetchError && (
                   <span className="mt-1 block text-base font-bold text-[#991b1b]">

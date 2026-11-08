@@ -26,3 +26,10 @@ export function detourText(stop: Stop, track?: LocatedPoint[]): string {
 export function stopFacts(stop: Stop, track?: LocatedPoint[]): string {
   return `km ${stop.alongKm.toFixed(1)} · ${detourText(stop, track)}`
 }
+
+/** Distance for aligned columns and hero numbers: metres below 1 km, else always one decimal. */
+export function formatDist(km: number): string {
+  if (km < 0.05) return '0 m'
+  if (km < 1) return formatShort(km)
+  return `${km.toFixed(1)} km`
+}
