@@ -31,8 +31,9 @@
   }
 
   :focus-visible {
-    outline: 4px solid #2563eb;
-    outline-offset: 2px;
+    outline: 4px solid #000;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px #fde047;
   }
 }
 
@@ -205,4 +206,30 @@ html body .leaflet-bar a.map-locate {
   height: 36px;
   border-width: 4px;
   font-size: 17px;
+}
+
+/* Keep content clear of notches and rounded corners (viewport-fit=cover). */
+.safe-x {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Zoomed-out maps: pins shrink to dots so the route shape stays readable. */
+.map-overview .stop-pin-hit .stop-pin {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  font-size: 0;
+}
+
+.stop-pin--passed {
+  opacity: 0.35;
 }

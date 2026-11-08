@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BigButton, TopBar } from '../components/BigButton'
-import { MapView } from '../components/MapView'
+import { MapSheet } from '../components/MapSheet'
 import { StopCard, StopList } from '../components/StopList'
 import { StopFilters, type StopFilter } from '../components/StopFilters'
 import { StopMapModal } from '../components/StopMapModal'
@@ -62,8 +62,6 @@ export function RideScreen({
   const [showAllAhead, setShowAllAhead] = useState(false)
   const [showVariantPicker, setShowVariantPicker] = useState(false)
   const [focusRider, setFocusRider] = useState(false)
-  const mapRef = useRef<HTMLDivElement>(null)
-  const offMapRef = useRef<HTMLDivElement>(null)
   const offStreak = useRef(0)
   const wasOff = useRef(false)
   const lastAlertAt = useRef(0)
@@ -249,11 +247,13 @@ export function RideScreen({
         ? waterHero.osmId
         : groceryHero.osmId
       : null
-  const distanceLabel = !watching
-    ? 'from stage start'
-    : offRoute
-      ? 'from nearest route point'
-      : 'to reach'
+  // Say exactly what the big number measures: the detour is always included.
+  const distanceLabel = !gps
+    ? 'from the stage start, incl. detour'
+    : offRoute && along
+      ? `from the route, +${formatDist(along.distM / 1000)} to get back to it`
+      : 'to reach, incl. detour'
+  const groceryFirst = firstId != null && firstId === groceryHero?.osmId
   const aheadCount = visibleStops(variant.stops, filter, fromKm).filter(
     (stop) => !isBehind(stop, fromKm),
   ).length
@@ -269,8 +269,6 @@ export function RideScreen({
   function openMap(focus: boolean) {
     setFocusRider(focus)
     setShowMap(true)
-    const target = offRoute ? offMapRef : mapRef
-    window.setTimeout(() => target.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50)
   }
 
   return (
@@ -279,6 +277,14 @@ export function RideScreen({
         backLabel={stage.name}
         onBack={onBack}
         right={
+          <>
+          <button
+            type="button"
+            onClick={() => openMap(false)}
+            className="min-h-14 shrink-0 cursor-pointer border-4 border-black bg-white px-3 text-lg font-black active:translate-y-px"
+          >
+            MAP
+          </button>
           <button
             type="button"
             onClick={toggleGps}
@@ -288,6 +294,7 @@ export function RideScreen({
           >
             {watching ? 'STOP GPS' : 'START GPS'}
           </button>
+          </>
         }
       />
 
@@ -307,7 +314,9 @@ export function RideScreen({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1 text-right">
           <p className="m-0 font-black leading-none tabular-nums">
-            <span className="block text-3xl">{along ? formatKm(along.alongKm) : '0 km'}</span>
+            <span className="block text-3xl">
+              {along ? formatKm(along.alongKm) : watching ? '— km' : '0 km'}
+            </span>
             <span className="mt-1 block text-sm text-neutral-700">of {formatKm(variant.distanceKm)}</span>
           </p>
           {gpsState && (
@@ -382,66 +391,59 @@ export function RideScreen({
           </div>
         </div>
       )}
-      <div ref={offMapRef} className="scroll-mt-24" />
-      {offRoute && showMap && !selectedStop && (
-        <MapView
-          className="h-80 w-full border-4 border-black"
-          points={variant.points}
-          stops={variant.stops}
-          user={gps}
-          focusUser={focusRider}
-          now={now}
-          onStopClick={setSelectedStop}
-        />
-      )}
+      {/* Whichever next stop comes first is shown first. */}
+      <div className={`flex gap-3 ${groceryFirst ? 'flex-col-reverse' : 'flex-col'}`}>
+        <div className="flex flex-col gap-3">
+          <NextHero
+            title="Next water"
+            tag="NEXT WATER"
+            distanceLabel={distanceLabel}
+            stop={waterHero}
+            fromKm={fromKm}
+            now={now}
+            track={track}
+            user={gps}
+            onStopClick={setSelectedStop}
+          />
+        </div>
+        <div className="flex flex-col gap-3">
+          <NextHero
+            title="Next open grocery"
+            tag="NEXT GROCERY"
+            distanceLabel={distanceLabel}
+            stop={groceryHero}
+            fromKm={fromKm}
+            now={now}
+            track={track}
+            user={gps}
+            onStopClick={setSelectedStop}
+          />
+          {confirmedOpen && (
+            <button
+              type="button"
+              onClick={() => setSelectedStop(confirmedOpen)}
+              className="-mt-1 min-h-11 cursor-pointer border-0 bg-transparent p-0 text-left text-base font-bold"
+            >
+              Hours unknown there · next confirmed open:{' '}
+              <span className="font-black underline underline-offset-4">
+                {confirmedOpen.name} ({formatDist(reachKm(confirmedOpen, fromKm))})
+              </span>
+            </button>
+          )}
+          {skippedClosed.length > 0 && (
+            <p className="m-0 -mt-1 text-base font-bold text-neutral-800">
+              Skipped as closed now:{' '}
+              {skippedClosed.map((stop, index) => (
+                <span key={stop.osmId}>
+                  {index > 0 ? ', ' : ''}
+                  {stop.name} ({formatDist(reachKm(stop, fromKm))})
+                </span>
+              ))}
+            </p>
+          )}
 
-      <NextHero
-        title="Next water"
-        tag="NEXT WATER"
-        badge={firstId && firstId === waterHero?.osmId ? 'COMES FIRST' : undefined}
-        distanceLabel={distanceLabel}
-        stop={waterHero}
-        fromKm={fromKm}
-        now={now}
-        track={track}
-        user={gps}
-        onStopClick={setSelectedStop}
-      />
-      <NextHero
-        title="Next open grocery"
-        tag="NEXT GROCERY"
-        badge={firstId && firstId === groceryHero?.osmId ? 'COMES FIRST' : undefined}
-        distanceLabel={distanceLabel}
-        stop={groceryHero}
-        fromKm={fromKm}
-        now={now}
-        track={track}
-        user={gps}
-        onStopClick={setSelectedStop}
-      />
-      {confirmedOpen && (
-        <button
-          type="button"
-          onClick={() => setSelectedStop(confirmedOpen)}
-          className="-mt-1 min-h-11 cursor-pointer border-0 bg-transparent p-0 text-left text-base font-bold"
-        >
-          Hours unknown there · next confirmed open:{' '}
-          <span className="font-black underline underline-offset-4">
-            {confirmedOpen.name} ({formatDist(reachKm(confirmedOpen, fromKm))})
-          </span>
-        </button>
-      )}
-      {skippedClosed.length > 0 && (
-        <p className="m-0 -mt-1 text-base font-bold text-neutral-800">
-          Skipped as closed now:{' '}
-          {skippedClosed.map((stop, index) => (
-            <span key={stop.osmId}>
-              {index > 0 ? ', ' : ''}
-              {stop.name} ({formatDist(reachKm(stop, fromKm))})
-            </span>
-          ))}
-        </p>
-      )}
+        </div>
+      </div>
 
       {later.length > 0 && (
         <section aria-label="Coming up after that">
@@ -480,28 +482,6 @@ export function RideScreen({
             ))}
           </ul>
         </section>
-      )}
-
-      <div ref={mapRef} className="scroll-mt-24">
-        <BigButton
-          size="md"
-          onClick={() => (showMap ? setShowMap(false) : openMap(false))}
-          aria-expanded={showMap}
-        >
-          {showMap ? 'HIDE MAP' : 'SHOW MAP'}
-        </BigButton>
-      </div>
-      {showMap && !offRoute && !selectedStop && (
-        <MapView
-          className="h-96 w-full border-4 border-black"
-          points={variant.points}
-          stops={variant.stops}
-          user={gps}
-          focusUser={focusRider}
-          focusPoints={focusPoints}
-          now={now}
-          onStopClick={setSelectedStop}
-        />
       )}
 
       <BigButton
@@ -543,6 +523,20 @@ export function RideScreen({
         </>
       )}
 
+      {showMap && (
+        <MapSheet
+          title={`Map · ${stage.name}`}
+          points={variant.points}
+          stops={variant.stops}
+          user={gps}
+          focusUser={focusRider}
+          focusPoints={focusPoints}
+          fromKm={gps ? fromKm : undefined}
+          now={now}
+          onStopClick={setSelectedStop}
+          onClose={() => setShowMap(false)}
+        />
+      )}
       {selectedStop && (
         <StopMapModal
           stop={selectedStop}

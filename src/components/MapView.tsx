@@ -16,6 +16,10 @@ type Props = {
   focusUser?: boolean
   /** With a rider position, the first view frames the rider plus these points. */
   focusPoints?: Array<{ lat: number; lon: number }>
+  /** Rider's km along the route: stops before it are drawn faded. */
+  fromKm?: number
+  /** Fill the parent's height (full-screen sheet) instead of a fixed box. */
+  fill?: boolean
   className?: string
   now?: Date
   onStopClick?: (stop: Stop) => void
@@ -27,6 +31,8 @@ export function MapView({
   user,
   focusUser = false,
   focusPoints,
+  fromKm,
+  fill = false,
   className,
   now,
   onStopClick,
@@ -86,6 +92,10 @@ export function MapView({
 
     layerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
+    // Below zoom 13 the lettered pins collide; CSS turns them into dots.
+    const syncOverview = () => el.classList.toggle('map-overview', map.getZoom() < 13)
+    map.on('zoomend', syncOverview)
+    map.whenReady(syncOverview)
     const onResize = () => map.invalidateSize()
     window.addEventListener('resize', onResize)
     setTimeout(onResize, 50)
@@ -125,6 +135,8 @@ export function MapView({
 
     if (points.length >= 2) {
       const latlngs = points.map((p) => [p.lat, p.lon] as [number, number])
+      // White casing keeps the route visible against busy tiles and pins.
+      L.polyline(latlngs, { color: '#fff', weight: 11, interactive: false, opacity: 0.9 }).addTo(group)
       const line = L.polyline(latlngs, { color: '#111', weight: 6, interactive: false })
       line.addTo(group)
       addRouteDirectionArrows(group, points, stops)
@@ -150,9 +162,11 @@ export function MapView({
     for (const stop of stops) {
       const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
       const closed = hours?.status === 'closed'
+      const passed = fromKm != null && stop.alongKm + 0.05 < fromKm
       const marker = L.marker([stop.lat, stop.lon], {
         pane: 'stops',
-        icon: stopIcon(stop, closed),
+        icon: stopIcon(stop, closed, false, passed),
+        zIndexOffset: passed ? -200 : 0,
         title: `${stop.name} · ${stop.type}${closed ? ' · closed' : ''} · km ${stop.alongKm.toFixed(1)}`,
         alt: stop.name,
       })
@@ -180,21 +194,27 @@ export function MapView({
       } else if (user && focusPoints && focusPoints.length > 0) {
         const near = L.latLngBounds([[user.lat, user.lon]])
         for (const p of focusPoints) near.extend([p.lat, p.lon])
-        map.fitBounds(near.pad(0.25), { animate: false, maxZoom: 15 })
+        map.fitBounds(near, { animate: false, maxZoom: 15, padding: [36, 36] })
       } else if (bounds.isValid()) {
-        map.fitBounds(bounds.pad(0.12), { animate: false })
+        map.fitBounds(bounds, { animate: false, padding: [28, 28] })
       } else {
         map.setView([48.86, 2.34], 12, { animate: false })
       }
       hasFittedRef.current = true
     }
     setTimeout(() => map.invalidateSize(), 50)
-  }, [points, stops, user, focusUser, focusPoints, now, onStopClick])
+  }, [points, stops, user, focusUser, focusPoints, fromKm, now, onStopClick])
 
   return (
-    <div className="flex flex-col gap-1">
-      <div ref={wrapRef} className={className ?? 'h-64 w-full border-4 border-black'} />
-      <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold" aria-hidden>
+    <div className={`flex flex-col gap-1 ${fill ? 'h-full min-h-0' : ''}`}>
+      <div
+        ref={wrapRef}
+        className={fill ? 'min-h-0 w-full flex-1 border-y-4 border-black' : (className ?? 'h-64 w-full border-4 border-black')}
+      />
+      <p
+        className={`m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold ${fill ? 'safe-x safe-bottom pt-1' : ''}`}
+        aria-hidden
+      >
         <span className="inline-flex items-center gap-1">
           <span className="stop-pin stop-pin--water stop-pin--sm">W</span> Water
         </span>

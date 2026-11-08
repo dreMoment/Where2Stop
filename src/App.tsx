@@ -197,6 +197,21 @@ export default function App({
     return operation
   }
 
+  function deleteVariant(stageId: string, variantId: string) {
+    void patchStage(stageId, (current) => ({
+      ...current,
+      variants: current.variants.filter((entry) => entry.id !== variantId),
+      activeVariantId:
+        current.activeVariantId === variantId
+          ? current.variants.find((entry) => entry.id !== variantId)?.id ?? null
+          : current.activeVariantId,
+    }))
+      .then(() => deleteGpxFile(variantId))
+      .catch((cause: unknown) => {
+        setError(message(cause, 'Could not delete variant.'))
+      })
+  }
+
   const importedStravaRouteIds = useMemo(
     () => (race ? collectedStravaRouteIds(race) : new Set<string>()),
     [race],
@@ -287,20 +302,6 @@ export default function App({
               'Could not activate variant.',
             )
           }
-          onDeleteVariant={(variantId) => {
-            void patchStage(stage.id, (current) => ({
-              ...current,
-              variants: current.variants.filter((entry) => entry.id !== variantId),
-              activeVariantId:
-                current.activeVariantId === variantId
-                  ? current.variants.find((entry) => entry.id !== variantId)?.id ?? null
-                  : current.activeVariantId,
-            }))
-              .then(() => deleteGpxFile(variantId))
-              .catch((cause: unknown) => {
-                setError(message(cause, 'Could not delete variant.'))
-              })
-          }}
           onRide={() => setScreen({ name: 'ride', stageId: stage.id })}
         />
       ) : null}
@@ -309,6 +310,10 @@ export default function App({
           stage={stage}
           variant={variant}
           onBack={() => setScreen({ name: 'stage', stageId: stage.id })}
+          onDelete={() => {
+            setScreen({ name: 'stage', stageId: stage.id })
+            deleteVariant(stage.id, variant.id)
+          }}
           onActivate={() =>
             updateStage(
               stage.id,

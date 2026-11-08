@@ -15,7 +15,6 @@ export function StageScreen({
   onAddVariants,
   onOpenVariant,
   onActivate,
-  onDeleteVariant,
   onRide,
 }: {
   stage: Stage
@@ -27,7 +26,6 @@ export function StageScreen({
   onAddVariants: (files: File[], options?: { source?: 'upload' | 'strava'; stravaRouteId?: string }) => void | Promise<void>
   onOpenVariant: (variantId: string) => void
   onActivate: (variantId: string) => void
-  onDeleteVariant: (variantId: string) => void
   onRide: () => void
 }) {
   const canRide = stage.variants.length > 0
@@ -39,29 +37,45 @@ export function StageScreen({
     onStravaPanelOpened?.()
   }
 
-  function confirmDelete(variantId: string, name: string) {
-    if (
-      window.confirm(
-        `Delete “${name}”? Its saved GPX and stops will be removed from this phone.`,
-      )
-    ) {
-      onDeleteVariant(variantId)
-    }
-  }
+  const [renaming, setRenaming] = useState(false)
 
   return (
     <div className="flex flex-col gap-3 p-3 pb-10">
       <TopBar backLabel="ALL STAGES" onBack={onBack} />
-      <label className="flex flex-col gap-1">
-        <span className="text-sm font-black uppercase tracking-wide text-neutral-700">
-          Stage name · tap to rename
-        </span>
-        <input
-          value={stage.name}
-          onChange={(e) => onRename(e.target.value)}
-          className="w-full min-h-16 border-4 border-black bg-white px-3 text-3xl font-black"
-        />
-      </label>
+      {renaming ? (
+        <form
+          className="flex items-stretch gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setRenaming(false)
+          }}
+        >
+          <input
+            value={stage.name}
+            onChange={(e) => onRename(e.target.value)}
+            autoFocus
+            aria-label="Stage name"
+            className="min-h-14 min-w-0 flex-1 border-4 border-black bg-white px-3 text-2xl font-black"
+          />
+          <button
+            type="submit"
+            className="min-h-14 shrink-0 cursor-pointer border-4 border-black bg-black px-3 text-base font-black text-white"
+          >
+            DONE
+          </button>
+        </form>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="m-0 min-w-0 text-3xl font-black leading-tight">{stage.name}</h1>
+          <button
+            type="button"
+            onClick={() => setRenaming(true)}
+            className="min-h-11 shrink-0 cursor-pointer border-2 border-black bg-white px-3 text-sm font-black"
+          >
+            RENAME
+          </button>
+        </div>
+      )}
 
       {canRide && (
         <BigButton tone="dark" size="xl" onClick={onRide}>
@@ -100,7 +114,7 @@ export function StageScreen({
               <span className="min-w-0 flex-1">
                 {active && (
                   <span className="mb-1 inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
-                    ACTIVE
+                    ACTIVE · USED IN RIDE MODE
                   </span>
                 )}
                 <span className="block text-2xl font-black leading-tight">{v.name}</span>
@@ -124,25 +138,13 @@ export function StageScreen({
                 →
               </span>
             </button>
-            <div className="flex items-center gap-4 border-t-2 border-black/30 px-3 py-2">
-              {active ? (
-                <span className="flex-1 text-base font-bold text-neutral-800">
-                  Used in ride mode
-                </span>
-              ) : (
-                <BigButton size="sm" className="flex-1" onClick={() => onActivate(v.id)}>
-                  SET ACTIVE
+            {!active && (
+              <div className="border-t-2 border-black/30 px-3 py-2">
+                <BigButton size="sm" onClick={() => onActivate(v.id)}>
+                  SET ACTIVE · ride this one
                 </BigButton>
-              )}
-              <button
-                type="button"
-                onClick={() => confirmDelete(v.id, v.name)}
-                aria-label={`Delete ${v.name}`}
-                className="min-h-11 shrink-0 cursor-pointer border-2 border-[#991b1b] bg-white px-3 text-sm font-black text-[#991b1b] active:translate-y-px"
-              >
-                DELETE
-              </button>
-            </div>
+              </div>
+            )}
           </div>
         )
       })}

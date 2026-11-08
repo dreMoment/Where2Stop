@@ -172,9 +172,11 @@ export function StopCard({
             )}
           </div>
           {reach && (
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-2 font-black leading-none">
-              <span className={`tabular-nums ${huge ? 'text-5xl' : 'text-4xl'}`}>{mainText}</span>
-              {!reach.back && <span className="text-base text-neutral-800">{distanceLabel}</span>}
+            <div className="mt-2 font-black">
+              <div className={`leading-none tabular-nums ${huge ? 'text-5xl' : 'text-4xl'}`}>{mainText}</div>
+              {!reach.back && (
+                <div className="mt-1 text-sm uppercase tracking-wide text-neutral-800">{distanceLabel}</div>
+              )}
             </div>
           )}
           <div className="mt-1.5 flex items-start justify-between gap-2">

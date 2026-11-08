@@ -92,7 +92,7 @@ export function TopBar({
   right?: ReactNode
 }) {
   return (
-    <div className="sticky top-0 z-[1100] -mx-3 -mt-3 mb-1 flex items-stretch gap-2 border-b-4 border-black bg-white px-3 py-2">
+    <div className="safe-x safe-top sticky top-0 z-[1100] -mx-3 -mt-3 mb-1 flex items-stretch gap-2 border-b-4 border-black bg-white pb-2">
       <button
         type="button"
         onClick={onBack}
@@ -114,9 +114,12 @@ export function Facts({ items, className = '' }: { items: Array<string | null | 
   return (
     <span className={className}>
       {parts.map((part, index) => (
-        <span key={`${index}-${part}`} className="inline-block whitespace-nowrap">
-          {index > 0 ? <span aria-hidden>&nbsp;·&nbsp;</span> : null}
-          {part}
+        <span key={`${index}-${part}`}>
+          <span className="inline-block whitespace-nowrap">
+            {part}
+            {index < parts.length - 1 ? <span aria-hidden>&nbsp;·</span> : null}
+          </span>
+          {index < parts.length - 1 ? ' ' : null}
         </span>
       ))}
     </span>

@@ -12,11 +12,13 @@ export function VariantScreen({
   variant,
   onBack,
   onActivate,
+  onDelete,
 }: {
   stage: Stage
   variant: Variant
   onBack: () => void
   onActivate: () => void
+  onDelete: () => void
 }) {
   const [filter, setFilter] = useState<StopFilter>('all')
   const [showMap, setShowMap] = useState(true)
@@ -78,7 +80,7 @@ export function VariantScreen({
       </div>
       {showMap && !selectedStop && (
         <MapView
-          className="h-56 w-full border-4 border-black"
+          className="h-80 w-full border-4 border-black"
           points={variant.points}
           stops={variant.stops}
           now={now}
@@ -101,6 +103,24 @@ export function VariantScreen({
         }
         onStopClick={setSelectedStop}
       />
+
+      <div className="mt-6 border-t-4 border-black pt-4">
+        <button
+          type="button"
+          onClick={() => {
+            if (
+              window.confirm(
+                `Delete “${variant.name}”? Its saved GPX and stops will be removed from this phone.`,
+              )
+            ) {
+              onDelete()
+            }
+          }}
+          className="min-h-12 cursor-pointer border-4 border-[#991b1b] bg-white px-4 text-base font-black text-[#991b1b] active:translate-y-px"
+        >
+          DELETE THIS VARIANT
+        </button>
+      </div>
 
       {selectedStop && (
         <StopMapModal

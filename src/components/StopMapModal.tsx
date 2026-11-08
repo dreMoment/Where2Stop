@@ -124,9 +124,11 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
       youRef.current = null
     }
 
-    if (fittedStopIdRef.current !== s.osmId) {
+    // Fit once per stop, and once more when the first GPS position arrives.
+    const fitKey = `${s.osmId}:${u ? 'with-rider' : 'stop-only'}`
+    if (fittedStopIdRef.current !== fitKey) {
       fitContext(map, pts, s, u)
-      fittedStopIdRef.current = s.osmId
+      fittedStopIdRef.current = fitKey
     }
     scheduleMapRefresh(map)
   }, [])
@@ -147,8 +149,9 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
     if (root) root.inert = true
     body.style.overflow = 'hidden'
     return () => {
-      if (root) root.inert = false
-      body.style.overflow = prevOverflow
+      // A full-screen ride map underneath keeps the page inert.
+      if (root && !document.querySelector('[data-map-sheet]')) root.inert = false
+      if (!document.querySelector('[data-map-sheet]')) body.style.overflow = prevOverflow
       previous?.focus({ preventScroll: true })
     }
   }, [])
@@ -266,6 +269,7 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
     <div
       ref={dialogRef}
       className="fixed inset-0 z-[2000] bg-white outline-none"
+      data-stop-map
       role="dialog"
       tabIndex={-1}
       aria-modal="true"
@@ -273,7 +277,7 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
     >
       <div
         ref={headerRef}
-        className="absolute top-0 left-0 right-0 flex flex-col gap-1 border-b-4 border-black bg-white p-3"
+        className="safe-x safe-top absolute top-0 left-0 right-0 flex flex-col gap-1 border-b-4 border-black bg-white pb-3"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -294,6 +298,14 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
                 Hours: {hours.raw}
               </p>
             )}
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lon}&travelmode=bicycling`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center border-4 border-black bg-white px-3 text-base font-black text-black no-underline active:translate-y-px"
+            >
+              DIRECTIONS ↗
+            </a>
           </div>
           <button
             ref={closeRef}
