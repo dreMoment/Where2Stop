@@ -24,7 +24,11 @@ export function HomeScreen({
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
-    if (showSettings && !dialog.open) dialog.showModal()
+    if (showSettings && !dialog.open) {
+      dialog.showModal()
+      // Start on the value, not on "−", so a stray Enter can't lower the count.
+      dialog.querySelector<HTMLInputElement>('#stage-count')?.focus()
+    }
     if (!showSettings && dialog.open) dialog.close()
   }, [showSettings])
 
@@ -133,6 +137,15 @@ export function HomeScreen({
                             ]}
                           />
                         </div>
+                        <div
+                          className={`mt-1 text-sm font-black uppercase tracking-wide ${
+                            active?.fetchedAt && !active.fetchError ? 'text-[#14532d]' : 'text-[#991b1b]'
+                          }`}
+                        >
+                          {active?.fetchedAt && !active.fetchError
+                            ? '✓ Saved offline'
+                            : '! Stops not saved — open while online'}
+                        </div>
                       </>
                     )}
                   </div>
@@ -179,7 +192,6 @@ export function HomeScreen({
               </button>
               <input
                 id="stage-count"
-                autoFocus
                 type="number"
                 inputMode="numeric"
                 min={MIN_STAGE_COUNT}

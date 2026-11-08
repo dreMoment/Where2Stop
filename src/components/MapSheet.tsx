@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { MapView } from './MapView'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import type { Stop, TrackPoint } from '../types'
 
 /** Full-screen route map for ride mode: the stop cards stay where they were underneath. */
@@ -13,6 +14,7 @@ export function MapSheet({
   focusPoints,
   fromKm,
   now,
+  next = [],
   onStopClick,
   onClose,
 }: {
@@ -24,11 +26,15 @@ export function MapSheet({
   focusPoints?: Array<{ lat: number; lon: number }>
   fromKm?: number
   now?: Date
+  /** Next stops to summarise under the map, with their distance text. */
+  next?: Array<{ stop: Stop; distance: string }>
   onStopClick: (stop: Stop) => void
   onClose: () => void
 }) {
   const sheetRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
+  useFocusTrap(sheetRef)
+  const chips = Object.fromEntries(next.map((entry) => [entry.stop.osmId, entry.distance]))
 
   useLayoutEffect(() => {
     onCloseRef.current = onClose
@@ -89,10 +95,34 @@ export function MapSheet({
           focusUser={focusUser}
           focusPoints={focusPoints}
           fromKm={fromKm}
+          chips={chips}
           now={now}
           onStopClick={onStopClick}
         />
       </div>
+      {next.length > 0 && (
+        <div className="safe-x safe-bottom grid grid-cols-1 gap-2 border-t-4 border-black pt-2">
+          {next.map(({ stop, distance }) => (
+            <button
+              key={stop.osmId}
+              type="button"
+              onClick={() => onStopClick(stop)}
+              className={`flex min-h-12 w-full cursor-pointer items-center gap-3 border-4 border-black px-3 text-left ${
+                stop.type === 'water' ? 'bg-[#dbeafe]' : 'bg-[#dcfce7]'
+              }`}
+            >
+              <span className="shrink-0 text-xs font-black uppercase">
+                Next {stop.type}
+              </span>
+              <span className="shrink-0 text-lg font-black tabular-nums">{distance}</span>
+              <span className="min-w-0 flex-1 truncate text-base font-bold">{stop.name}</span>
+              <span aria-hidden className="text-xl font-black">
+                →
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>,
     document.body,
   )

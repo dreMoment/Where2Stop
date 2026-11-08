@@ -21,7 +21,10 @@ export function VariantScreen({
   onDelete: () => void
 }) {
   const [filter, setFilter] = useState<StopFilter>('all')
-  const [showMap, setShowMap] = useState(true)
+  // Phones start with the stop list in view; wider screens show the map straight away.
+  const [showMap, setShowMap] = useState(
+    () => typeof window === 'undefined' || window.matchMedia('(min-width: 640px)').matches,
+  )
   const [now, setNow] = useState(() => new Date())
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null)
   const track = useMemo(() => withAlong(variant.points), [variant.points])
@@ -48,7 +51,7 @@ export function VariantScreen({
         <p className="m-0 mt-1 text-lg font-bold">
           <Facts items={[formatKm(variant.distanceKm), `${water} water`, `${grocery} grocery`]} />
         </p>
-        <p className="m-0 mt-1 text-sm font-semibold text-neutral-700">
+        <p className="m-0 mt-1 text-base font-semibold text-neutral-700">
           {variant.fetchedAt ? `Stops saved ${formatSavedAt(variant.fetchedAt)}` : 'Stops not fetched yet'}
           <span className="block break-all">
             {variant.source === 'strava' ? 'Imported from Strava' : `File: ${variant.filename}`}
@@ -125,6 +128,7 @@ export function VariantScreen({
       {selectedStop && (
         <StopMapModal
           stop={selectedStop}
+          others={variant.stops}
           points={variant.points}
           locate={false}
           now={now}

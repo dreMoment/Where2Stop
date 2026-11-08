@@ -93,13 +93,14 @@ html body .leaflet-control-attribution {
   font-size: 11px;
 }
 
+/* Only the background breathes; text, borders and buttons stay at full contrast. */
 @keyframes off-route-pulse {
   0%,
   100% {
-    opacity: 1;
+    background-color: #9f1239;
   }
   50% {
-    opacity: 0.82;
+    background-color: #c8102e;
   }
 }
 
@@ -122,6 +123,7 @@ html body .leaflet-control-attribution {
 /* Map stop pins: shape and letter, not only colour, tell water from grocery. */
 .stop-pin-hit,
 .route-end-hit {
+  position: relative;
   display: flex !important;
   align-items: center;
   justify-content: center;
@@ -232,4 +234,36 @@ html body .leaflet-bar a.map-locate {
 
 .stop-pin--passed {
   opacity: 0.35;
+}
+
+/* Grocery with unknown opening hours: dashed outline. */
+.stop-pin--unknown {
+  border-style: dashed;
+}
+
+/* Overview dots and the legend show shape and colour only. */
+.stop-pin--legend {
+  font-size: 0;
+}
+
+.stop-pin--legend.stop-pin--closed {
+  font-size: 10px;
+}
+
+/* Distance chip next to the next-stop pins on the ride map. */
+.stop-chip {
+  position: absolute;
+  left: 36px;
+  top: 11px;
+  padding: 1px 6px;
+  border: 2px solid #000;
+  background: #fde047;
+  color: #000;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.map-overview .stop-pin-hit .stop-pin--closed {
+  font-size: 9px;
 }

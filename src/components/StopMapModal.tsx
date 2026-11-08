@@ -9,7 +9,9 @@ import { osmTileLayer } from '../map'
 import { StopTypeTag } from './StopList'
 import { addRouteDirectionArrows } from '../leafletRoute'
 import { stopIcon } from '../leafletStops'
-import { stopFacts } from '../stopText'
+import { detourText } from '../stopText'
+import { Facts } from './BigButton'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import type { Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -20,6 +22,8 @@ type Props = {
   onClose: () => void
   /** Ask for the device location. Off on planning screens. */
   locate?: boolean
+  /** Other stops on the route, drawn small and faded for context. */
+  others?: Stop[]
 }
 
 const FAR_M = 50_000
@@ -40,9 +44,18 @@ function scheduleMapRefresh(map: L.Map) {
   window.setTimeout(() => refreshMap(map), 300)
 }
 
-export function StopMapModal({ stop, points, user: userProp, locate = true, now, onClose }: Props) {
+export function StopMapModal({
+  stop,
+  points,
+  user: userProp,
+  locate = true,
+  others = [],
+  now,
+  onClose,
+}: Props) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  useFocusTrap(dialogRef)
   const headerRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -56,7 +69,8 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
     stop: Stop
     points: TrackPoint[]
     user: { lat: number; lon: number } | null
-  }>({ stop, points, user: userProp ?? null })
+    others: Stop[]
+  }>({ stop, points, user: userProp ?? null, others })
 
   const requestClose = useCallback(() => {
     if (performance.now() - openedAtRef.current < OPEN_GRACE_MS) return
@@ -92,7 +106,7 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
     const overlay = overlayRef.current
     if (!map || !overlay) return
 
-    const { stop: s, points: pts, user: u } = contextRef.current
+    const { stop: s, points: pts, user: u, others: rest } = contextRef.current
 
     overlay.clearLayers()
 
@@ -103,11 +117,19 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
       ).addTo(overlay)
     }
 
-    addRouteDirectionArrows(overlay, pts, [s])
+    addRouteDirectionArrows(overlay, pts, [s, ...rest])
+    for (const other of rest) {
+      if (other.osmId === s.osmId) continue
+      L.marker([other.lat, other.lon], {
+        icon: stopIcon(other, { passed: true }),
+        interactive: false,
+        keyboard: false,
+      }).addTo(overlay)
+    }
     const closedNow =
       s.type === 'grocery' && openingState(s.openingHours, new Date()).status === 'closed'
     L.marker([s.lat, s.lon], {
-      icon: stopIcon(s, closedNow, true),
+      icon: stopIcon(s, { closed: closedNow, big: true }),
       interactive: false,
       keyboard: false,
       zIndexOffset: 500,
@@ -135,8 +157,8 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
 
   useLayoutEffect(() => {
     onCloseRef.current = onClose
-    contextRef.current = { stop, points, user }
-  }, [onClose, points, stop, user])
+    contextRef.current = { stop, points, user, others }
+  }, [onClose, points, stop, user, others])
 
   useLayoutEffect(() => {
     openedAtRef.current = performance.now()
@@ -147,8 +169,12 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
     const body = document.body
     const prevOverflow = body.style.overflow
     if (root) root.inert = true
+    // Opened over the ride map sheet: that sheet must not take focus either.
+    const sheet = document.querySelector<HTMLElement>('[data-map-sheet]')
+    if (sheet) sheet.inert = true
     body.style.overflow = 'hidden'
     return () => {
+      if (sheet) sheet.inert = false
       // A full-screen ride map underneath keeps the page inert.
       if (root && !document.querySelector('[data-map-sheet]')) root.inert = false
       if (!document.querySelector('[data-map-sheet]')) body.style.overflow = prevOverflow
@@ -279,43 +305,49 @@ export function StopMapModal({ stop, points, user: userProp, locate = true, now,
         ref={headerRef}
         className="safe-x safe-top absolute top-0 left-0 right-0 flex flex-col gap-1 border-b-4 border-black bg-white pb-3"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <StopTypeTag type={stop.type} />
-              {hours && (
-                <span className="text-base font-black">
-                  {hours.status === 'unknown' ? 'Opening status unknown' : hours.label}
-                </span>
-              )}
-            </div>
-            <h2 id="stop-map-title" className="m-0 mt-1 text-2xl font-black leading-tight">
-              {stop.name}
-            </h2>
-            <p className="m-0 mt-0.5 text-base font-bold">{stopFacts(stop, track)}</p>
-            {hours?.raw && (
-              <p className="m-0 break-words text-sm font-semibold text-neutral-700">
-                Hours: {hours.raw}
-              </p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <StopTypeTag type={stop.type} />
+            {hours && (
+              <span className="text-base font-black">
+                {hours.status === 'unknown' ? 'Hours unknown' : hours.label}
+              </span>
             )}
+          </div>
+          <div className="flex shrink-0 gap-2">
             <a
               href={`https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lon}&travelmode=bicycling`}
               target="_blank"
               rel="noreferrer"
-              className="mt-2 inline-flex min-h-11 items-center border-4 border-black bg-white px-3 text-base font-black text-black no-underline active:translate-y-px"
+              className="inline-flex min-h-12 items-center border-4 border-black bg-white px-2 text-sm font-black text-black no-underline active:translate-y-px"
             >
               DIRECTIONS ↗
             </a>
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={requestClose}
+              className="min-h-12 cursor-pointer border-4 border-black bg-black px-3 text-base font-black text-white active:translate-y-px"
+            >
+              CLOSE
+            </button>
           </div>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={requestClose}
-            className="min-h-14 shrink-0 cursor-pointer border-4 border-black bg-black px-4 text-lg font-black text-white active:translate-y-px"
-          >
-            CLOSE
-          </button>
         </div>
+        <h2 id="stop-map-title" className="m-0 text-2xl font-black leading-tight">
+          {stop.name}
+        </h2>
+        <p className="m-0 text-base font-bold">
+          <Facts
+            items={[
+              `km ${stop.alongKm.toFixed(1)}`,
+              detourText(stop, track).replace(/, (left|right) side$/, ''),
+              detourText(stop, track).match(/(left|right) side$/)?.[0],
+            ]}
+          />
+        </p>
+        {hours?.raw && (
+          <p className="m-0 break-words text-sm font-semibold text-neutral-700">Hours: {hours.raw}</p>
+        )}
         {statusLine && (
           <p className="m-0 text-sm font-semibold text-neutral-700" aria-live="polite">
             {statusLine}
@@ -345,8 +377,9 @@ function fitContext(
   if (points.length > 0) {
     const track = withAlong(points)
     const stopSnap = nearestOnTrack(track, stop.lat, stop.lon)
-    let fromKm = stopSnap.alongKm - 1.5
-    let toKm = stopSnap.alongKm + 1.5
+    // Enough route either side to see where on the stage the stop is.
+    let fromKm = stopSnap.alongKm - 3
+    let toKm = stopSnap.alongKm + 3
     if (includeUser && user) {
       const userSnap = nearestOnTrack(track, user.lat, user.lon)
       fromKm = Math.min(userSnap.alongKm, stop.alongKm, stopSnap.alongKm) - 0.5

@@ -20,6 +20,8 @@ type Props = {
   fromKm?: number
   /** Fill the parent's height (full-screen sheet) instead of a fixed box. */
   fill?: boolean
+  /** Distance chips for highlighted stops, keyed by osmId. */
+  chips?: Record<string, string>
   className?: string
   now?: Date
   onStopClick?: (stop: Stop) => void
@@ -33,6 +35,7 @@ export function MapView({
   focusPoints,
   fromKm,
   fill = false,
+  chips,
   className,
   now,
   onStopClick,
@@ -162,11 +165,12 @@ export function MapView({
     for (const stop of stops) {
       const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
       const closed = hours?.status === 'closed'
+      const unknownHours = hours?.status === 'unknown'
       const passed = fromKm != null && stop.alongKm + 0.05 < fromKm
       const marker = L.marker([stop.lat, stop.lon], {
         pane: 'stops',
-        icon: stopIcon(stop, closed, false, passed),
-        zIndexOffset: passed ? -200 : 0,
+        icon: stopIcon(stop, { closed, unknownHours, passed, chip: chips?.[stop.osmId] }),
+        zIndexOffset: chips?.[stop.osmId] ? 300 : passed ? -200 : 0,
         title: `${stop.name} · ${stop.type}${closed ? ' · closed' : ''} · km ${stop.alongKm.toFixed(1)}`,
         alt: stop.name,
       })
@@ -203,7 +207,7 @@ export function MapView({
       hasFittedRef.current = true
     }
     setTimeout(() => map.invalidateSize(), 50)
-  }, [points, stops, user, focusUser, focusPoints, fromKm, now, onStopClick])
+  }, [points, stops, user, focusUser, focusPoints, fromKm, chips, now, onStopClick])
 
   return (
     <div className={`flex flex-col gap-1 ${fill ? 'h-full min-h-0' : ''}`}>
@@ -212,17 +216,20 @@ export function MapView({
         className={fill ? 'min-h-0 w-full flex-1 border-y-4 border-black' : (className ?? 'h-64 w-full border-4 border-black')}
       />
       <p
-        className={`m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold ${fill ? 'safe-x safe-bottom pt-1' : ''}`}
+        className={`m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-base font-bold ${fill ? 'safe-x safe-bottom pt-1' : ''}`}
         aria-hidden
       >
         <span className="inline-flex items-center gap-1">
-          <span className="stop-pin stop-pin--water stop-pin--sm">W</span> Water
+          <span className="stop-pin stop-pin--water stop-pin--sm stop-pin--legend">W</span> Water
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="stop-pin stop-pin--grocery stop-pin--sm">G</span> Grocery
+          <span className="stop-pin stop-pin--grocery stop-pin--sm stop-pin--legend">G</span> Grocery
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="stop-pin stop-pin--grocery stop-pin--closed stop-pin--sm">✕</span> Closed now
+          <span className="stop-pin stop-pin--grocery stop-pin--closed stop-pin--sm stop-pin--legend">✕</span> Closed now
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="stop-pin stop-pin--grocery stop-pin--unknown stop-pin--sm stop-pin--legend">G</span> Hours unknown
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="route-end route-end--start route-end--sm">S</span>/

@@ -138,7 +138,7 @@ export function StopCard({
 
   return (
     <div
-      className={`border-4 px-3 py-3 text-black ${palette}${
+      className={`border-4 px-3 py-3 text-black ${palette}${badge ? ' shadow-[6px_6px_0_0_#000]' : ''}${
         onClick ? ' cursor-pointer active:brightness-95' : ''
       }`}
       role={onClick ? 'button' : undefined}

@@ -8,7 +8,7 @@ const tones: Record<Tone, string> = {
   water: 'bg-[#1d4ed8] text-white border-black',
   grocery: 'bg-[#15803d] text-white border-black',
   warn: 'bg-[#b45309] text-white border-black',
-  strava: 'bg-[#fff1e8] text-black border-[#fc4c02]',
+  strava: 'bg-white text-black border-black border-l-[14px] border-l-[#fc4c02]',
   danger: 'bg-white text-[#991b1b] border-[#991b1b]',
 }
 
