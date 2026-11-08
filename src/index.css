@@ -117,3 +117,83 @@ html body .leaflet-control-attribution {
   background: transparent !important;
   border: none !important;
 }
+
+/* Map stop pins: shape and letter, not only colour, tell water from grocery. */
+.stop-pin-hit,
+.route-end-hit {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  background: transparent !important;
+  border: none !important;
+}
+
+.stop-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 3px solid #000;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.stop-pin--water {
+  border-radius: 9999px;
+  background: #1d4ed8;
+}
+
+.stop-pin--grocery {
+  background: #15803d;
+}
+
+.stop-pin--closed {
+  background: #d4d4d4 linear-gradient(to top right, transparent 45%, #000 45%, #000 55%, transparent 55%);
+  color: #000;
+}
+
+.stop-pin--sm {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+  font-size: 10px;
+}
+
+.route-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #000;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.route-end--start {
+  background: #fff;
+  color: #000;
+}
+
+.route-end--finish {
+  background: #000;
+  color: #fff;
+}
+
+.route-end--sm {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+  font-size: 10px;
+}
+
+html body .leaflet-bar a.map-locate {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}

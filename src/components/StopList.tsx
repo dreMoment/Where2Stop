@@ -1,5 +1,6 @@
 import type { Stop, StopType, TrackPoint } from '../types'
-import { directionToStopDeg, formatKm, type LocatedPoint } from '../geo'
+import { type LocatedPoint } from '../geo'
+import { detourText, formatShort, sideLabel, stopFacts } from '../stopText'
 import { openingState } from '../hours'
 import { formatReach, isBehind, reachKm, visibleStops } from '../reach'
 
@@ -63,28 +64,14 @@ export function StopList({
   )
 }
 
-/** Short distance label: metres below 1 km. */
-function formatShort(km: number): string {
-  if (km < 1) return `${Math.max(10, Math.round((km * 1000) / 10) * 10)} m`
-  return formatKm(km)
-}
-
-/** Which way the stop lies relative to travel along the route. */
-function sideLabel(deg: number | null): string | null {
-  if (deg == null) return null
-  if (deg <= 30 || deg >= 330) return 'AHEAD'
-  if (deg >= 150 && deg <= 210) return 'BEHIND'
-  return deg < 180 ? 'RIGHT' : 'LEFT'
-}
-
-export function StopTypeTag({ type }: { type: StopType }) {
+export function StopTypeTag({ type, label }: { type: StopType; label?: string }) {
   return (
     <span
       className={`inline-block px-2 py-0.5 text-sm font-black tracking-wide text-white ${
         type === 'water' ? 'bg-[#1d4ed8]' : 'bg-[#15803d]'
       }`}
     >
-      {type === 'water' ? 'WATER' : 'GROCERY'}
+      {label ?? (type === 'water' ? 'WATER' : 'GROCERY')}
     </span>
   )
 }
@@ -94,6 +81,7 @@ export function StopCard({
   fromKm,
   now,
   huge = false,
+  tagLabel,
   track,
   user,
   onClick,
@@ -102,6 +90,8 @@ export function StopCard({
   fromKm?: number
   now?: Date
   huge?: boolean
+  /** Replaces the WATER/GROCERY tag text, e.g. "NEXT WATER". */
+  tagLabel?: string
   track?: LocatedPoint[]
   user?: TrackPoint | null
   onClick?: (stop: Stop) => void
@@ -109,24 +99,32 @@ export function StopCard({
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const closed = hours?.status === 'closed'
   const reach = fromKm != null ? formatReach(stop, fromKm, { track, user }) : null
-  // Which side of the road the stop is on, from the route heading at the stop itself.
-  const roadSide = sideLabel(directionToStopDeg(stop, { track }))
-  const sideText = roadSide === 'LEFT' || roadSide === 'RIGHT' ? `${roadSide.toLowerCase()} side` : null
   // A live bearing only means something with GPS and when the stop is close.
   const arrowDeg =
     reach && user && fromKm != null && reachKm(stop, fromKm) <= NEAR_ARROW_KM ? reach.arrowDeg : null
   const side = sideLabel(arrowDeg)
-  const detourKm = stop.distFromRouteM / 1000
   const palette = closed
     ? 'bg-neutral-200 border-black'
     : stop.type === 'water'
       ? 'bg-[#dbeafe] border-black'
       : 'bg-[#dcfce7] border-black'
 
-  const detourText = `+${formatShort(detourKm)} detour${sideText ? `, ${sideText}` : ''}`
   const routeLine = reach
-    ? `${formatShort(Math.abs(stop.alongKm - (fromKm ?? 0)))} ${reach.back ? 'back' : ''} on route · ${detourText}`.replace('  ', ' ')
-    : `km ${stop.alongKm.toFixed(1)} · ${detourText}`
+    ? `${formatShort(Math.abs(stop.alongKm - (fromKm ?? 0)))}${reach.back ? ' back' : ''} on route · ${detourText(stop, track)}`
+    : stopFacts(stop, track)
+  const hoursText = hours
+    ? hours.status === 'unknown'
+      ? 'Opening status unknown'
+      : hours.label
+    : null
+  const spoken = [
+    `${stop.name}, ${stop.type}${closed ? ', closed' : ''}`,
+    reach ? `${reach.main} to reach` : `km ${stop.alongKm.toFixed(1)}`,
+    hoursText,
+    'Open map',
+  ]
+    .filter(Boolean)
+    .join('. ')
 
   return (
     <div
@@ -135,7 +133,7 @@ export function StopCard({
       }`}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? `${stop.name}, ${stop.type}. Open map.` : undefined}
+      aria-label={onClick ? spoken : undefined}
       onClick={onClick ? () => onClick(stop) : undefined}
       onKeyDown={
         onClick
@@ -151,7 +149,7 @@ export function StopCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <StopTypeTag type={stop.type} />
+            <StopTypeTag type={stop.type} label={tagLabel} />
             {closed && (
               <span className="inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
                 CLOSED
@@ -159,16 +157,13 @@ export function StopCard({
             )}
           </div>
           {reach && (
-            <div
-              className={`mt-2 font-black leading-none tabular-nums ${huge ? 'text-5xl' : 'text-4xl'}`}
-            >
-              {reach.main}
+            <div className="mt-2 flex items-baseline gap-2 font-black leading-none">
+              <span className={`tabular-nums ${huge ? 'text-5xl' : 'text-4xl'}`}>{reach.main}</span>
+              {!reach.back && <span className="text-base text-neutral-800">to reach</span>}
             </div>
           )}
-          <div className={`font-black leading-tight ${huge ? 'text-2xl' : 'text-xl'} mt-2`}>
-            {stop.name}
-          </div>
-          <div className="mt-1 text-base font-bold text-neutral-800">{routeLine}</div>
+          <div className="mt-1.5 text-xl font-black leading-tight">{stop.name}</div>
+          <div className="mt-0.5 text-base font-bold text-neutral-800">{routeLine}</div>
         </div>
         {reach && arrowDeg != null && (
           <div className="flex shrink-0 flex-col items-center gap-1">
@@ -177,21 +172,25 @@ export function StopCard({
           </div>
         )}
       </div>
-      {hours && (
-        <div className="mt-2 border-t-2 border-black/20 pt-2">
-          <div
-            className={`text-lg font-black ${hours.status === 'unknown' ? 'text-neutral-800' : ''}`}
-          >
-            {hours.status === 'unknown' ? 'Opening status unknown' : hours.label}
+      {(hours || onClick) && (
+        <div
+          className={`mt-2 flex items-end justify-between gap-3 ${hours ? 'border-t-2 border-black/20 pt-2' : ''}`}
+        >
+          <div className="min-w-0">
+            {hours && (
+              <div className={`text-lg font-black ${hours.status === 'unknown' ? 'text-neutral-800' : ''}`}>
+                {hoursText}
+              </div>
+            )}
+            {hours?.raw && (!huge || hours.status === 'unknown') && (
+              <div className="break-words text-sm font-semibold text-neutral-700">{hours.raw}</div>
+            )}
           </div>
-          {hours.raw && (
-            <div className="break-words text-sm font-semibold text-neutral-700">{hours.raw}</div>
+          {onClick && (
+            <span className="shrink-0 text-sm font-black" aria-hidden>
+              MAP →
+            </span>
           )}
-        </div>
-      )}
-      {onClick && (
-        <div className="mt-2 text-right text-sm font-black" aria-hidden>
-          MAP →
         </div>
       )}
     </div>

@@ -24,18 +24,20 @@ const sizes: Record<Size, string> = {
 export function BigButton({
   tone = 'plain',
   size = 'lg',
+  align = 'left',
   className = '',
   children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   tone?: Tone
   size?: Size
+  align?: 'left' | 'center'
   children: ReactNode
 }) {
   return (
     <button
       type="button"
-      className={`w-full text-left font-black leading-tight border-4 rounded-none cursor-pointer active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 ${sizes[size]} ${tones[tone]} ${className}`}
+      className={`w-full ${align === 'center' ? 'text-center' : 'text-left'} font-black leading-tight border-4 rounded-none cursor-pointer active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 ${sizes[size]} ${tones[tone]} ${className}`}
       {...props}
     >
       {children}
@@ -99,7 +101,7 @@ export function TopBar({
         <span aria-hidden className="text-2xl leading-none">
           ←
         </span>
-        <span className="truncate">{backLabel}</span>
+        <span className="truncate uppercase">{backLabel}</span>
       </button>
       {right}
     </div>

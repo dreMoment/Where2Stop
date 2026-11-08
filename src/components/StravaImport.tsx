@@ -161,7 +161,7 @@ export function StravaImportPanel({
       )}
 
       {!configured && (
-        <div className="flex flex-col gap-1 border-4 border-[#b45309] bg-[#fef3c7] px-3 py-2">
+        <div className="flex flex-col gap-1 border-l-4 border-[#fc4c02] pl-3">
           <p className="m-0 text-lg font-bold">
             Strava import isn't available on this server yet. Use + ADD GPX FILE instead.
           </p>

@@ -104,6 +104,7 @@ export function VariantScreen({
         <StopMapModal
           stop={selectedStop}
           points={variant.points}
+          locate={false}
           now={now}
           onClose={() => setSelectedStop(null)}
         />

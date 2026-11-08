@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -7,6 +7,7 @@ import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
 import { osmTileLayer } from '../map'
 import { StopTypeTag } from './StopList'
+import { stopFacts } from '../stopText'
 import type { Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   user?: { lat: number; lon: number } | null
   now?: Date
   onClose: () => void
+  /** Ask for the device location. Off on planning screens. */
+  locate?: boolean
 }
 
 const FAR_M = 50_000
@@ -35,7 +38,7 @@ function scheduleMapRefresh(map: L.Map) {
   window.setTimeout(() => refreshMap(map), 300)
 }
 
-export function StopMapModal({ stop, points, user: userProp, now, onClose }: Props) {
+export function StopMapModal({ stop, points, user: userProp, locate = true, now, onClose }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
@@ -61,13 +64,14 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   const [headerPx, setHeaderPx] = useState(0)
   const [gpsUser, setGpsUser] = useState<{ lat: number; lon: number } | null>(null)
   const [locating, setLocating] = useState(
-    () => userProp == null && typeof navigator !== 'undefined' && !!navigator.geolocation,
+    () => locate && userProp == null && typeof navigator !== 'undefined' && !!navigator.geolocation,
   )
   const [locError, setLocError] = useState<string | null>(() =>
-    userProp || (typeof navigator !== 'undefined' && navigator.geolocation)
+    !locate || userProp || (typeof navigator !== 'undefined' && navigator.geolocation)
       ? null
       : 'This device has no GPS, so only the stop is shown.',
   )
+  const track = useMemo(() => withAlong(points), [points])
 
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const user = userProp ?? gpsUser
@@ -77,7 +81,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       ? 'Finding your location…'
       : locError && !user
         ? locError
-        : !user
+        : !user && locate
           ? 'Turn on GPS to see yourself on the map.'
           : null
 
@@ -164,7 +168,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   }, [statusLine, stop.name, hours?.label])
 
   useEffect(() => {
-    if (userProp) return
+    if (userProp || !locate) return
     if (!navigator.geolocation) return
     let cancelled = false
     const id = navigator.geolocation.watchPosition(
@@ -189,7 +193,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       cancelled = true
       navigator.geolocation.clearWatch(id)
     }
-  }, [userProp])
+  }, [userProp, locate])
 
   useEffect(() => {
     const el = wrapRef.current
@@ -275,13 +279,14 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
               <StopTypeTag type={stop.type} />
               {hours && (
                 <span className="text-base font-black">
-                  {hours.status === 'unknown' ? 'Hours unknown' : hours.label}
+                  {hours.status === 'unknown' ? 'Opening status unknown' : hours.label}
                 </span>
               )}
             </div>
             <h2 id="stop-map-title" className="m-0 mt-1 text-2xl font-black leading-tight">
               {stop.name}
             </h2>
+            <p className="m-0 mt-0.5 text-base font-bold">{stopFacts(stop, track)}</p>
           </div>
           <button
             ref={closeRef}
@@ -292,14 +297,11 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
             CLOSE
           </button>
         </div>
-        <p
-          className={`m-0 min-h-[1.5rem] text-base font-semibold ${
-            locError && !user ? 'font-bold text-[#991b1b]' : 'text-neutral-700'
-          }`}
-          aria-live="polite"
-        >
-          {statusLine ?? `km ${stop.alongKm.toFixed(1)} on the route`}
-        </p>
+        {statusLine && (
+          <p className="m-0 text-sm font-semibold text-neutral-700" aria-live="polite">
+            {statusLine}
+          </p>
+        )}
       </div>
       <div
         ref={wrapRef}

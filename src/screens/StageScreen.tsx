@@ -118,7 +118,7 @@ export function StageScreen({
                 →
               </span>
             </button>
-            <div className="flex items-center gap-2 border-t-2 border-black/30 px-3 py-2">
+            <div className="flex items-center gap-4 border-t-2 border-black/30 px-3 py-2">
               {active ? (
                 <span className="flex-1 text-base font-bold text-neutral-800">
                   Used in ride mode

@@ -22,7 +22,8 @@ export function StopFilters({
         <BigButton
           key={filter.value}
           size="md"
-          className="!px-1 text-center tracking-tight"
+          align="center"
+          className="!px-1 tracking-tight"
           tone={value === filter.value ? filter.tone : 'plain'}
           aria-pressed={value === filter.value}
           onClick={() => onChange(filter.value)}

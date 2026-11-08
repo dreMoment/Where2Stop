@@ -5,6 +5,7 @@ import { StopCard, StopList } from '../components/StopList'
 import { StopFilters, type StopFilter } from '../components/StopFilters'
 import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, nearestOnTrack, withAlong, type LocatedPoint } from '../geo'
+import { openingState } from '../hours'
 import {
   beepOffRoute,
   ensureNotifyPermission,
@@ -32,6 +33,8 @@ const OFF_ROUTE_REALERT_MS = 20000
 const NEXT_AHEAD_COUNT = 3
 /** Without a new fix for this long, distances are flagged as based on an old position. */
 const STALE_FIX_S = 60
+/** How far down the grocery list to look for one that is open now. */
+const GROCERY_LOOKAHEAD = 6
 
 export function RideScreen({
   stage,
@@ -214,10 +217,19 @@ export function RideScreen({
             ? { label: 'SIMULATED GPS', className: 'border-black bg-white text-black' }
             : { label: 'GPS LIVE', className: 'border-[#166534] bg-[#dcfce7] text-[#14532d]' }
 
-  const heroIds = new Set([nextWaters[0]?.osmId, nextGroceries[0]?.osmId].filter(Boolean))
-  const later = [...nextWaters.slice(1), ...nextGroceries.slice(1)].sort(
-    (a, b) => a.alongKm - b.alongKm,
-  )
+  const isClosed = (stop: Stop) =>
+    stop.type === 'grocery' && openingState(stop.openingHours, now).status === 'closed'
+  const groceryWindow = nextAheadN(variant.stops, 'grocery', fromKm, GROCERY_LOOKAHEAD)
+  const nextOpenGrocery = groceryWindow.find((stop) => !isClosed(stop))
+  const skippedClosed = nextOpenGrocery
+    ? groceryWindow.slice(0, groceryWindow.indexOf(nextOpenGrocery))
+    : []
+  const groceryHero = nextOpenGrocery ?? nextGroceries[0]
+  const heroIds = new Set([nextWaters[0]?.osmId, groceryHero?.osmId].filter(Boolean))
+  const later = [...nextWaters, ...groceryWindow]
+    .filter((stop) => !heroIds.has(stop.osmId) && !skippedClosed.includes(stop))
+    .sort((a, b) => a.alongKm - b.alongKm)
+    .slice(0, 4)
   const aheadCount = visibleStops(variant.stops, filter, fromKm).filter(
     (stop) => !isBehind(stop, fromKm),
   ).length
@@ -248,23 +260,33 @@ export function RideScreen({
       />
 
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="m-0 line-clamp-2 text-2xl font-black leading-tight">{variant.name}</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="m-0 line-clamp-2 text-xl font-black leading-tight">{variant.name}</h1>
           {stage.variants.length > 1 && (
             <button
               type="button"
               onClick={() => setShowVariantPicker((v) => !v)}
               aria-expanded={showVariantPicker}
-              className="mt-1 min-h-11 cursor-pointer border-0 bg-transparent p-0 text-base font-black underline underline-offset-4"
+              className="min-h-11 cursor-pointer whitespace-nowrap border-0 bg-transparent p-0 text-left text-base font-black underline underline-offset-4"
             >
               {showVariantPicker ? 'Keep this variant' : `Switch variant (${stage.variants.length})`}
             </button>
           )}
         </div>
-        <p className="m-0 shrink-0 text-right font-black leading-none tabular-nums">
-          <span className="block text-3xl">{along ? formatKm(along.alongKm) : '0 km'}</span>
-          <span className="mt-1 block text-base text-neutral-700">of {formatKm(variant.distanceKm)}</span>
-        </p>
+        <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+          <p className="m-0 font-black leading-none tabular-nums">
+            <span className="block text-3xl">{along ? formatKm(along.alongKm) : '0 km'}</span>
+            <span className="mt-1 block text-sm text-neutral-700">of {formatKm(variant.distanceKm)}</span>
+          </p>
+          {gpsState && (
+            <p
+              className={`m-0 border-2 px-2 py-0.5 text-xs font-black ${gpsState.className}`}
+              role="status"
+            >
+              {gpsState.label}
+            </p>
+          )}
+        </div>
       </div>
 
       {showVariantPicker && stage.variants.length > 1 && (
@@ -287,14 +309,6 @@ export function RideScreen({
         </label>
       )}
 
-      {gpsState && (
-        <p
-          className={`m-0 inline-flex self-start border-2 px-2 py-1 text-sm font-black ${gpsState.className}`}
-          role="status"
-        >
-          {gpsState.label}
-        </p>
-      )}
       {gpsError && (
         <p className="m-0 border-4 border-[#991b1b] bg-[#fee2e2] p-3 text-lg font-bold text-[#7f1d1d]" role="alert">
           {gpsError}
@@ -302,7 +316,7 @@ export function RideScreen({
       )}
       {!watching && !gpsError && (
         <p className="m-0 text-base font-bold text-neutral-700">
-          GPS is off, so distances count from the stage start.
+          GPS off · distances count from the stage start.
         </p>
       )}
       {stale && (
@@ -318,33 +332,43 @@ export function RideScreen({
 
       {offRoute && along && (
         <div
-          className="off-route-banner border-4 border-black bg-[#9f1239] p-4 text-white"
+          className="off-route-banner border-4 border-black bg-[#9f1239] p-3 text-white"
           role="alert"
           aria-live="assertive"
         >
-          <div className="text-3xl font-black leading-none">OFF ROUTE</div>
-          <p className="m-0 mt-2 text-xl font-bold">
-            {formatKm(along.distM / 1000)} from the track
-            {alertsMuted ? ' · alerts muted' : ''}
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-2xl font-black leading-none">OFF ROUTE</span>
+            <span className="text-xl font-black tabular-nums">{formatKm(along.distM / 1000)} away</span>
+          </div>
+          <p className="m-0 mt-1 text-base font-bold">
+            Stop distances below are from the nearest point on the route
+            {alertsMuted ? ' · alerts muted' : ''}.
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <BigButton size="md" tone="plain" className="text-center" onClick={() => openMap(true)}>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <BigButton size="md" tone="plain" align="center" onClick={() => openMap(true)}>
               SHOW ROUTE
             </BigButton>
-            <BigButton
-              size="md"
-              tone="plain"
-              className="text-center"
-              onClick={() => muteAlerts(!alertsMuted)}
-            >
+            <BigButton size="md" tone="plain" align="center" onClick={() => muteAlerts(!alertsMuted)}>
               {alertsMuted ? 'UNMUTE' : 'MUTE'}
             </BigButton>
           </div>
         </div>
       )}
+      {offRoute && showMap && !selectedStop && (
+        <MapView
+          className="h-80 w-full border-4 border-black"
+          points={variant.points}
+          stops={variant.stops}
+          user={gps}
+          focusUser={focusRider}
+          now={now}
+          onStopClick={setSelectedStop}
+        />
+      )}
 
       <NextHero
         title="Next water"
+        tag="NEXT WATER"
         stop={nextWaters[0]}
         fromKm={fromKm}
         now={now}
@@ -353,14 +377,30 @@ export function RideScreen({
         onStopClick={setSelectedStop}
       />
       <NextHero
-        title="Next grocery"
-        stop={nextGroceries[0]}
+        title="Next open grocery"
+        tag={
+          nextOpenGrocery && openingState(nextOpenGrocery.openingHours, now).status === 'open'
+            ? 'NEXT OPEN GROCERY'
+            : 'NEXT GROCERY'
+        }
+        stop={nextOpenGrocery ?? nextGroceries[0]}
         fromKm={fromKm}
         now={now}
         track={track}
         user={gps}
         onStopClick={setSelectedStop}
       />
+      {skippedClosed.length > 0 && (
+        <p className="m-0 -mt-1 text-base font-bold text-neutral-800">
+          Skipped as closed now:{' '}
+          {skippedClosed.map((stop, index) => (
+            <span key={stop.osmId}>
+              {index > 0 ? ', ' : ''}
+              {stop.name} ({formatKm(reachKm(stop, fromKm))})
+            </span>
+          ))}
+        </p>
+      )}
 
       {later.length > 0 && (
         <section aria-label="Coming up after that">
@@ -373,17 +413,24 @@ export function RideScreen({
                   onClick={() => setSelectedStop(stop)}
                   className="flex min-h-12 w-full cursor-pointer items-center gap-3 border-0 border-b-2 border-black/20 bg-transparent px-0 text-left"
                 >
-                  <span className="w-20 shrink-0 text-lg font-black tabular-nums">
+                  <span className="w-24 shrink-0 whitespace-nowrap text-lg font-black tabular-nums">
                     {formatKm(reachKm(stop, fromKm))}
                   </span>
                   <span
                     aria-hidden
-                    className={`h-3 w-3 shrink-0 ${stop.type === 'water' ? 'bg-[#1d4ed8]' : 'bg-[#15803d]'}`}
-                  />
+                    className={`stop-pin stop-pin--sm stop-pin--${stop.type} ${isClosed(stop) ? 'stop-pin--closed' : ''}`}
+                  >
+                    {stop.type === 'water' ? 'W' : 'G'}
+                  </span>
                   <span className="min-w-0 flex-1 truncate text-base font-bold">
                     <span className="sr-only">{stop.type}: </span>
                     {stop.name}
                   </span>
+                  {isClosed(stop) && (
+                    <span className="shrink-0 bg-black px-1.5 py-0.5 text-xs font-black text-white">
+                      CLOSED
+                    </span>
+                  )}
                   <span aria-hidden className="text-lg font-black">
                     →
                   </span>
@@ -403,7 +450,7 @@ export function RideScreen({
           {showMap ? 'HIDE MAP' : 'SHOW MAP'}
         </BigButton>
       </div>
-      {showMap && !selectedStop && (
+      {showMap && !offRoute && !selectedStop && (
         <MapView
           className="h-96 w-full border-4 border-black"
           points={variant.points}
@@ -479,6 +526,7 @@ function gpsErrorText(err: GeolocationPositionError): string {
 
 function NextHero({
   title,
+  tag,
   stop,
   fromKm,
   now,
@@ -487,6 +535,7 @@ function NextHero({
   onStopClick,
 }: {
   title: string
+  tag: string
   stop: Stop | undefined
   fromKm: number
   now: Date
@@ -495,11 +544,11 @@ function NextHero({
   onStopClick: (stop: Stop) => void
 }) {
   return (
-    <section className="flex flex-col gap-1" aria-label={title}>
-      <h2 className="m-0 mt-1 text-xl font-black">{title}</h2>
+    <section aria-label={title}>
       {stop ? (
         <StopCard
           stop={stop}
+          tagLabel={tag}
           fromKm={fromKm}
           now={now}
           huge
@@ -509,7 +558,7 @@ function NextHero({
         />
       ) : (
         <p className="m-0 border-4 border-dashed border-black p-3 text-xl font-black">
-          None ahead on this route
+          {title}: none ahead on this route
         </p>
       )}
     </section>

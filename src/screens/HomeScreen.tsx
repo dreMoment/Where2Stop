@@ -158,29 +158,54 @@ export function HomeScreen({
           <h2 id="settings-title" className="m-0 text-3xl font-black">
             Settings
           </h2>
-          <label className="flex flex-col gap-2 text-lg font-bold">
-            Number of stages
-            <input
-              type="number"
-              min={MIN_STAGE_COUNT}
-              max={MAX_STAGE_COUNT}
-              step="1"
-              required
-              value={stageCount}
-              onChange={(event) => setStageCount(event.target.value)}
-              className="min-h-14 border-4 border-black px-3 text-2xl font-bold"
-            />
-          </label>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="stage-count" className="text-lg font-black">
+              Number of stages
+            </label>
+            <div className="flex items-stretch gap-2">
+              <button
+                type="button"
+                aria-label="One stage fewer"
+                disabled={Number(stageCount) <= MIN_STAGE_COUNT}
+                onClick={() => setStageCount((v) => String(Math.max(MIN_STAGE_COUNT, (Number(v) || 0) - 1)))}
+                className="min-h-14 w-16 shrink-0 cursor-pointer border-4 border-black bg-white text-3xl font-black disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                −
+              </button>
+              <input
+                id="stage-count"
+                type="number"
+                inputMode="numeric"
+                min={MIN_STAGE_COUNT}
+                max={MAX_STAGE_COUNT}
+                step="1"
+                required
+                value={stageCount}
+                onChange={(event) => setStageCount(event.target.value)}
+                className="min-h-14 w-full min-w-0 appearance-none border-4 border-black px-3 text-center text-3xl font-black tabular-nums focus-visible:outline-offset-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              />
+              <button
+                type="button"
+                aria-label="One stage more"
+                disabled={Number(stageCount) >= MAX_STAGE_COUNT}
+                onClick={() => setStageCount((v) => String(Math.min(MAX_STAGE_COUNT, (Number(v) || 0) + 1)))}
+                className="min-h-14 w-16 shrink-0 cursor-pointer border-4 border-black bg-white text-3xl font-black disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                +
+              </button>
+            </div>
+          </div>
           <p className="m-0 text-base font-semibold text-neutral-700">
             Choose {MIN_STAGE_COUNT}–{MAX_STAGE_COUNT} stages. Reducing the count deletes removed
             stages and their saved routes.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <BigButton className="text-center sm:w-auto sm:flex-1" tone="dark" type="submit">
+            <BigButton align="center" className="sm:w-auto sm:flex-1" tone="dark" type="submit">
               APPLY
             </BigButton>
             <BigButton
-              className="text-center sm:w-auto sm:flex-1"
+              align="center"
+              className="sm:w-auto sm:flex-1"
               onClick={() => setShowSettings(false)}
             >
               CANCEL
