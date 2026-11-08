@@ -5,6 +5,7 @@ import { haversineM, nearestOnTrack, withAlong } from '../geo'
 import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
 import { escapeHtml, osmTileLayer } from '../map'
+import { StopTypeTag } from './StopList'
 import type { Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -35,6 +36,7 @@ function scheduleMapRefresh(map: L.Map) {
 
 export function StopMapModal({ stop, points, user: userProp, now, onClose }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -63,7 +65,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   const [locError, setLocError] = useState<string | null>(() =>
     userProp || (typeof navigator !== 'undefined' && navigator.geolocation)
       ? null
-      : 'No GPS on this device.',
+      : 'This device has no GPS, so only the stop is shown.',
   )
 
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
@@ -71,11 +73,11 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
 
   const statusLine =
     locating
-      ? 'Getting your location…'
+      ? 'Finding your location…'
       : locError && !user
         ? locError
         : !user
-          ? 'Enable GPS to see your location on the route.'
+          ? 'Turn on GPS to see yourself on the map.'
           : null
 
   const drawMap = useCallback(() => {
@@ -134,7 +136,9 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
 
   useLayoutEffect(() => {
     openedAtRef.current = performance.now()
-    dialogRef.current?.focus({ preventScroll: true })
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    closeRef.current?.focus({ preventScroll: true })
+    return () => previous?.focus({ preventScroll: true })
   }, [])
 
   useLayoutEffect(() => {
@@ -166,7 +170,11 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       },
       (err) => {
         if (cancelled) return
-        setLocError(err.message || 'Could not get your location.')
+        setLocError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location is blocked, so only the stop is shown.'
+            : 'No GPS fix yet, so only the stop is shown.',
+        )
         setLocating(false)
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
@@ -184,7 +192,6 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     let cancelled = false
     let resizeObserver: ResizeObserver | null = null
     let map: L.Map | null = null
-    let onMapClick: (() => void) | null = null
 
     const init = () => {
       if (cancelled || mapRef.current) return
@@ -207,10 +214,6 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       overlayRef.current = L.layerGroup().addTo(map)
       mapRef.current = map
 
-      onMapClick = () => {
-        requestClose()
-      }
-      map.on('click', onMapClick)
 
       resizeObserver = new ResizeObserver(() => {
         if (mapRef.current) scheduleMapRefresh(mapRef.current)
@@ -227,10 +230,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     return () => {
       cancelled = true
       resizeObserver?.disconnect()
-      if (map && onMapClick) {
-        map.off('click', onMapClick)
-        map.remove()
-      }
+      map?.remove()
       mapRef.current = null
       overlayRef.current = null
       youRef.current = null
@@ -253,44 +253,51 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   return (
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-[2000] bg-white cursor-pointer"
+      className="fixed inset-0 z-[2000] bg-white"
       role="dialog"
-      tabIndex={-1}
       aria-modal="true"
-      aria-label={`Map of ${stop.name}. Tap anywhere to close.`}
-      onClick={requestClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          requestClose()
-        }
-      }}
+      aria-labelledby="stop-map-title"
     >
       <div
         ref={headerRef}
-        className="absolute top-0 left-0 right-0 flex flex-col gap-2 p-3 border-b-4 border-black pointer-events-none bg-white"
+        className="absolute top-0 left-0 right-0 flex flex-col gap-1 border-b-4 border-black bg-white p-3"
       >
-        <p className="text-lg font-black m-0">TAP ANYWHERE TO CLOSE</p>
-        <h2 className="text-2xl font-black m-0 leading-tight">{stop.name}</h2>
-        <p className="text-lg font-bold m-0">
-          {stop.type === 'water' ? 'WATER' : 'GROCERY'}
-          {hours ? ` · ${hours.label}` : ''}
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <StopTypeTag type={stop.type} />
+              {hours && (
+                <span className="text-base font-black">
+                  {hours.status === 'unknown' ? 'Hours unknown' : hours.label}
+                </span>
+              )}
+            </div>
+            <h2 id="stop-map-title" className="m-0 mt-1 text-2xl font-black leading-tight">
+              {stop.name}
+            </h2>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={requestClose}
+            className="min-h-14 shrink-0 cursor-pointer border-4 border-black bg-black px-4 text-lg font-black text-white active:translate-y-px"
+          >
+            CLOSE
+          </button>
+        </div>
         <p
-          className={`text-lg font-semibold m-0 min-h-[1.75rem] ${
-            locError && !user ? 'font-bold text-red-800' : ''
+          className={`m-0 min-h-[1.5rem] text-base font-semibold ${
+            locError && !user ? 'font-bold text-[#991b1b]' : 'text-neutral-700'
           }`}
           aria-live="polite"
         >
-          {statusLine ?? '\u00a0'}
+          {statusLine ?? `km ${stop.alongKm.toFixed(1)} on the route`}
         </p>
       </div>
       <div
         ref={wrapRef}
         className="absolute left-0 right-0 bottom-0 bg-[#ddd]"
-        style={{ top: headerPx > 0 ? headerPx : '11rem' }}
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
+        style={{ top: headerPx > 0 ? headerPx : '9rem' }}
       />
     </div>
   )

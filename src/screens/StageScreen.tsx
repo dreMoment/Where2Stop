@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BigButton, FileButton } from '../components/BigButton'
+import { BigButton, FileButton, TopBar } from '../components/BigButton'
 import { StravaImportPanel } from '../components/StravaImport'
 import { formatKm } from '../geo'
 import type { StravaImportKind } from '../strava'
@@ -39,29 +39,115 @@ export function StageScreen({
     onStravaPanelOpened?.()
   }
 
+  function confirmDelete(variantId: string, name: string) {
+    if (
+      window.confirm(
+        `Delete “${name}”? Its saved GPX and stops will be removed from this phone.`,
+      )
+    ) {
+      onDeleteVariant(variantId)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3 p-3 pb-10">
-      <BigButton onClick={onBack}>← ALL STAGES</BigButton>
-      <input
-        value={stage.name}
-        onChange={(e) => onRename(e.target.value)}
-        className="w-full min-h-16 text-3xl font-black px-3 border-4 border-black"
-        aria-label="Stage name"
-      />
+      <TopBar backLabel="ALL STAGES" onBack={onBack} />
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-black uppercase tracking-wide text-neutral-700">
+          Stage name · tap to rename
+        </span>
+        <input
+          value={stage.name}
+          onChange={(e) => onRename(e.target.value)}
+          className="w-full min-h-16 border-4 border-black bg-white px-3 text-3xl font-black"
+        />
+      </label>
 
       {canRide && (
-        <BigButton tone="dark" onClick={onRide}>
-          RIDE THIS STAGE
+        <BigButton tone="dark" className="min-h-20 text-2xl" onClick={onRide}>
+          <span className="flex items-center justify-between gap-3">
+            <span>RIDE THIS STAGE</span>
+            <span aria-hidden>→</span>
+          </span>
         </BigButton>
       )}
 
-      <h2 className="text-2xl font-black m-0 mt-2">Variants</h2>
-      <FileButton accept=".gpx,application/gpx+xml" multiple tone="dark" onFiles={onAddVariants}>
-        + ADD VARIANT GPX
-      </FileButton>
-      <BigButton tone="warn" onClick={() => setStravaKind('variant')}>
-        + FROM STRAVA
-      </BigButton>
+      <h2 className="m-0 mt-3 text-2xl font-black">
+        Route variants{stage.variants.length > 0 ? ` (${stage.variants.length})` : ''}
+      </h2>
+
+      {stage.variants.length === 0 && (
+        <p className="m-0 border-4 border-dashed border-black p-3 text-lg font-semibold">
+          No route yet. Add the GPX for this stage below — water and shops are found
+          automatically and saved on this phone.
+        </p>
+      )}
+
+      {stage.variants.map((v) => {
+        const active = stage.activeVariantId === v.id
+        const water = v.stops.filter((s) => s.type === 'water').length
+        const grocery = v.stops.filter((s) => s.type === 'grocery').length
+        return (
+          <div
+            key={v.id}
+            className={`flex flex-col border-4 border-black ${active ? 'bg-[#fef9c3]' : 'bg-white'}`}
+          >
+            <button
+              type="button"
+              onClick={() => onOpenVariant(v.id)}
+              className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-3 text-left active:bg-black/5"
+            >
+              <span className="min-w-0 flex-1">
+                {active && (
+                  <span className="mb-1 inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
+                    ACTIVE
+                  </span>
+                )}
+                <span className="block text-2xl font-black leading-tight">{v.name}</span>
+                <span className="mt-1 block text-base font-semibold text-neutral-800">
+                  {formatKm(v.distanceKm)} · {water} water · {grocery} grocery
+                  {v.source === 'strava' ? ' · from Strava' : ''}
+                </span>
+                {v.fetchError && (
+                  <span className="mt-1 block text-base font-bold text-[#991b1b]">
+                    Stop search failed — open to see details
+                  </span>
+                )}
+              </span>
+              <span aria-hidden className="shrink-0 text-3xl leading-none">
+                →
+              </span>
+            </button>
+            <div className="flex gap-2 border-t-4 border-black p-2">
+              {!active && (
+                <BigButton
+                  className="min-h-12 flex-1 px-3 text-base"
+                  onClick={() => onActivate(v.id)}
+                >
+                  SET ACTIVE
+                </BigButton>
+              )}
+              <BigButton
+                tone="danger"
+                className={`min-h-12 px-3 text-base ${active ? 'ml-auto !w-auto' : '!w-auto'}`}
+                onClick={() => confirmDelete(v.id, v.name)}
+                aria-label={`Delete ${v.name}`}
+              >
+                DELETE
+              </BigButton>
+            </div>
+          </div>
+        )
+      })}
+
+      <div className="mt-2 flex flex-col gap-2">
+        <FileButton accept=".gpx,application/gpx+xml" multiple onFiles={onAddVariants}>
+          + ADD GPX FILE
+        </FileButton>
+        <BigButton tone="strava" onClick={() => setStravaKind('variant')}>
+          + IMPORT FROM STRAVA
+        </BigButton>
+      </div>
 
       {openStravaKind && (
         <StravaImportPanel
@@ -75,33 +161,6 @@ export function StageScreen({
           }}
         />
       )}
-
-      {stage.variants.length === 0 && (
-        <p className="text-lg font-semibold">No variants. Upload a GPX for this stage.</p>
-      )}
-
-      {stage.variants.map((v) => {
-        const active = stage.activeVariantId === v.id
-        const water = v.stops.filter((s) => s.type === 'water').length
-        const grocery = v.stops.filter((s) => s.type === 'grocery').length
-        return (
-          <div key={v.id} className={`border-4 p-3 flex flex-col gap-2 ${active ? 'border-black bg-yellow-100' : 'border-black'}`}>
-            <div className="text-2xl font-black leading-tight">{v.name}</div>
-            <div className="text-base font-semibold">
-              {formatKm(v.distanceKm)} · {water} water · {grocery} grocery
-              {v.source === 'strava' ? ' · Strava' : ''}
-              {active ? ' · ACTIVE' : ''}
-            </div>
-            <BigButton onClick={() => onOpenVariant(v.id)}>OPEN VARIANT</BigButton>
-            {!active && (
-              <BigButton tone="warn" onClick={() => onActivate(v.id)}>
-                SET ACTIVE
-              </BigButton>
-            )}
-            <BigButton onClick={() => onDeleteVariant(v.id)}>DELETE VARIANT</BigButton>
-          </div>
-        )
-      })}
     </div>
   )
 }

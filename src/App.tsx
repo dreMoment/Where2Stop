@@ -221,13 +221,25 @@ export default function App({
 
   return (
     <div
-      className={`max-w-xl mx-auto bg-white text-black ${
+      className={`max-w-xl mx-auto bg-white text-black sm:border-x-4 sm:border-black ${
         screen.name === 'home' ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-svh'
       }`}
     >
       {error ?? loadError ? (
-        <div className="shrink-0 bg-red-200 border-b-4 border-black px-3 py-3 text-lg font-bold">
-          {error ?? loadError}
+        <div
+          className="flex shrink-0 items-start gap-3 border-b-4 border-black bg-[#fee2e2] px-3 py-3 text-lg font-bold text-[#7f1d1d]"
+          role="alert"
+        >
+          <span className="min-w-0 flex-1">{error ?? loadError}</span>
+          {error ? (
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="min-h-11 shrink-0 cursor-pointer border-4 border-black bg-white px-3 text-base font-black text-black"
+            >
+              DISMISS
+            </button>
+          ) : null}
         </div>
       ) : null}
       {fetching ? (

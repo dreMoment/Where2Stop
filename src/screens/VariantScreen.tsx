@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BigButton } from '../components/BigButton'
+import { BigButton, TopBar } from '../components/BigButton'
 import { MapView } from '../components/MapView'
 import { StopList } from '../components/StopList'
 import { StopFilters, type StopFilter } from '../components/StopFilters'
@@ -31,33 +31,52 @@ export function VariantScreen({
     return () => window.clearInterval(id)
   }, [])
 
+  const isActive = stage.activeVariantId === variant.id
+
   return (
     <div className="flex flex-col gap-3 p-3 pb-10">
-      <BigButton onClick={onBack}>← {stage.name.toUpperCase()}</BigButton>
-      <h1 className="text-3xl font-black m-0 leading-tight">{variant.name}</h1>
-      <p className="text-lg font-semibold m-0">
-        {formatKm(variant.distanceKm)} · {variant.filename}
-      </p>
-      {stage.activeVariantId !== variant.id && (
-        <BigButton tone="warn" onClick={onActivate}>
-          SET AS ACTIVE VARIANT
+      <TopBar backLabel={stage.name} onBack={onBack} />
+      <div>
+        {isActive && (
+          <span className="mb-1 inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
+            ACTIVE ROUTE
+          </span>
+        )}
+        <h1 className="m-0 text-3xl font-black leading-tight">{variant.name}</h1>
+        <p className="m-0 mt-1 text-lg font-bold">
+          {formatKm(variant.distanceKm)} · {water} water · {grocery} grocery
+        </p>
+        <p className="m-0 mt-1 text-sm font-semibold text-neutral-700">
+          {variant.fetchedAt ? `Stops saved ${formatSavedAt(variant.fetchedAt)} · ` : ''}
+          {variant.source === 'strava' ? 'from Strava' : variant.filename}
+        </p>
+      </div>
+      {!isActive && (
+        <BigButton tone="dark" onClick={onActivate}>
+          SET AS ACTIVE ROUTE
         </BigButton>
       )}
 
       {variant.fetchError && (
-        <p className="text-lg font-bold text-red-800 m-0">{variant.fetchError}</p>
-      )}
-      {variant.fetchedAt && (
-        <p className="text-base font-semibold m-0">
-          Last fetch {new Date(variant.fetchedAt).toLocaleString()} · {water} water · {grocery} grocery
+        <p className="m-0 border-4 border-[#991b1b] bg-[#fee2e2] p-3 text-lg font-bold text-[#7f1d1d]" role="alert">
+          Could not find stops for this route: {variant.fetchError}
         </p>
       )}
 
-      <BigButton onClick={() => setShowMap((v) => !v)}>
-        {showMap ? 'HIDE MAP' : 'SHOW MAP'}
-      </BigButton>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <h2 className="m-0 text-2xl font-black">Map</h2>
+        <button
+          type="button"
+          onClick={() => setShowMap((v) => !v)}
+          aria-expanded={showMap}
+          className="min-h-11 cursor-pointer border-4 border-black bg-white px-3 text-base font-black active:translate-y-px"
+        >
+          {showMap ? 'HIDE' : 'SHOW'}
+        </button>
+      </div>
       {showMap && !selectedStop && (
         <MapView
+          className="h-80 w-full border-4 border-black"
           points={variant.points}
           stops={variant.stops}
           now={now}
@@ -65,19 +84,19 @@ export function VariantScreen({
         />
       )}
 
+      <h2 className="m-0 mt-3 text-2xl font-black">Stops along the route</h2>
       <StopFilters value={filter} onChange={setFilter} />
 
-      {variant.stops.length === 0 && !variant.fetchedAt && (
-        <p className="text-lg font-semibold">
-          No stops yet. Stops are fetched automatically when a GPX is added. Results stay on this
-          phone.
-        </p>
-      )}
       <StopList
         stops={variant.stops}
         filter={filter}
         now={now}
         track={track}
+        emptyText={
+          variant.fetchedAt
+            ? 'No stops of this type within reach of the route.'
+            : 'No stops yet. They are found automatically when a GPX is added, and stay on this phone.'
+        }
         onStopClick={setSelectedStop}
       />
 
@@ -91,4 +110,14 @@ export function VariantScreen({
       )}
     </div>
   )
+}
+
+function formatSavedAt(ms: number): string {
+  return new Date(ms).toLocaleString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }

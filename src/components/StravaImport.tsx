@@ -56,7 +56,7 @@ export function StravaImportPanel({
 
         if (!session.configured) {
           setRoutes([])
-          setError('Strava is not configured on the server yet.')
+          setError(null)
           return
         }
         if (!session.authenticated) {
@@ -140,33 +140,44 @@ export function StravaImportPanel({
   }
 
   return (
-    <div className="border-4 border-[#fc4c02] bg-[#fff7f2] p-3 flex flex-col gap-3">
+    <div className="flex flex-col gap-3 border-4 border-[#fc4c02] bg-[#fff7f2] p-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-xl font-black m-0">Import variant from Strava</h3>
-          <p className="text-base font-semibold m-0 mt-1">
+          <h3 className="m-0 text-xl font-black">Import from Strava</h3>
+          <p className="m-0 mt-1 text-base font-semibold text-neutral-800">
             Pick a saved Strava route. The GPX is downloaded and stored on this phone for offline use.
           </p>
         </div>
-        <BigButton className="!w-auto !min-h-12 shrink-0" onClick={onClose}>
+        <BigButton className="!w-auto !min-h-12 shrink-0 px-3 text-base" onClick={onClose}>
           CLOSE
         </BigButton>
       </div>
 
       {error && (
-        <div className="bg-red-200 border-4 border-black px-3 py-2 text-base font-bold">{error}</div>
+        <div
+          className="border-4 border-[#991b1b] bg-[#fee2e2] px-3 py-2 text-base font-bold text-[#7f1d1d]"
+          role="alert"
+        >
+          Strava problem: {error}
+        </div>
       )}
 
       {!configured && (
-        <p className="text-base font-semibold m-0">
-          Add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET on Vercel (or run `vercel dev` locally), and set
-          the Strava Authorization Callback Domain to this app host.
-        </p>
+        <div className="flex flex-col gap-1">
+          <p className="m-0 text-lg font-bold">
+            Strava import isn't available on this server yet. Use + ADD GPX FILE instead.
+          </p>
+          {import.meta.env.DEV && (
+            <p className="m-0 text-sm font-semibold text-neutral-700">
+              Dev: set STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET (or STRAVA_UI_MOCK=1) and restart.
+            </p>
+          )}
+        </div>
       )}
 
       {configured && !athlete && (
         <BigButton
-          tone="warn"
+          tone="dark"
           disabled={loading || refreshing}
           onClick={() => startStravaConnect(stageId, kind)}
         >

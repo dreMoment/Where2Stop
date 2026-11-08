@@ -66,19 +66,18 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
       const closed = hours?.status === 'closed'
       const color = closed ? '#9ca3af' : stop.type === 'water' ? '#1d4ed8' : '#15803d'
       const marker = L.circleMarker([stop.lat, stop.lon], {
-        radius: 8,
+        radius: 10,
         color: '#111',
-        weight: 2,
+        weight: 3,
         fillColor: color,
         fillOpacity: closed ? 0.55 : 1,
       })
       const hoursLine = hours ? `<br/>${escapeHtml(hours.label)}` : ''
-      const tapHint = onStopClick ? '<br/><em>Tap for map</em>' : ''
       if (onStopClick) {
         marker.on('click', () => onStopClick(stop))
       }
       marker.bindPopup(
-        `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along${hoursLine}${tapHint}`,
+        `<b>${escapeHtml(stop.name)}</b><br/>${stop.type} · ${stop.alongKm.toFixed(1)} km along${hoursLine}`,
       )
       marker.addTo(group)
       bounds.extend([stop.lat, stop.lon])
