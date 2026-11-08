@@ -11,12 +11,14 @@ type Props = {
   points: TrackPoint[]
   stops: Stop[]
   user?: { lat: number; lon: number } | null
+  /** Frame the map tightly around the rider instead of the whole route. */
+  focusUser?: boolean
   className?: string
   now?: Date
   onStopClick?: (stop: Stop) => void
 }
 
-export function MapView({ points, stops, user, className, now, onStopClick }: Props) {
+export function MapView({ points, stops, user, focusUser = false, className, now, onStopClick }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
@@ -31,6 +33,8 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
       attributionControl: true,
     })
     osmTileLayer().addTo(map)
+    // Stops sit above the route-direction arrows (markerPane is z 600).
+    map.createPane('stops').style.zIndex = '650'
     layerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
     const onResize = () => map.invalidateSize()
@@ -57,7 +61,7 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
       const latlngs = points.map((p) => [p.lat, p.lon] as [number, number])
       const line = L.polyline(latlngs, { color: '#111', weight: 6 })
       line.addTo(group)
-      addRouteDirectionArrows(group, points)
+      addRouteDirectionArrows(group, points, stops)
       bounds.extend(line.getBounds())
     }
 
@@ -66,7 +70,8 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
       const closed = hours?.status === 'closed'
       const color = closed ? '#9ca3af' : stop.type === 'water' ? '#1d4ed8' : '#15803d'
       const marker = L.circleMarker([stop.lat, stop.lon], {
-        radius: 10,
+        pane: 'stops',
+        radius: 11,
         color: '#111',
         weight: 3,
         fillColor: color,
@@ -89,7 +94,9 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
     }
 
     if (!hasFittedRef.current) {
-      if (bounds.isValid()) {
+      if (focusUser && user) {
+        map.setView([user.lat, user.lon], 15, { animate: false })
+      } else if (bounds.isValid()) {
         map.fitBounds(bounds.pad(0.12), { animate: false })
       } else {
         map.setView([48.86, 2.34], 12, { animate: false })
@@ -97,7 +104,7 @@ export function MapView({ points, stops, user, className, now, onStopClick }: Pr
       hasFittedRef.current = true
     }
     setTimeout(() => map.invalidateSize(), 50)
-  }, [points, stops, user, now, onStopClick])
+  }, [points, stops, user, focusUser, now, onStopClick])
 
   return <div ref={wrapRef} className={className ?? 'h-64 w-full border-4 border-black'} />
 }

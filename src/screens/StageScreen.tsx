@@ -64,7 +64,7 @@ export function StageScreen({
       </label>
 
       {canRide && (
-        <BigButton tone="dark" className="min-h-20 text-2xl" onClick={onRide}>
+        <BigButton tone="dark" size="xl" onClick={onRide}>
           <span className="flex items-center justify-between gap-3">
             <span>RIDE THIS STAGE</span>
             <span aria-hidden>→</span>
@@ -118,23 +118,24 @@ export function StageScreen({
                 →
               </span>
             </button>
-            <div className="flex gap-2 border-t-4 border-black p-2">
-              {!active && (
-                <BigButton
-                  className="min-h-12 flex-1 px-3 text-base"
-                  onClick={() => onActivate(v.id)}
-                >
+            <div className="flex items-center gap-2 border-t-2 border-black/30 px-3 py-2">
+              {active ? (
+                <span className="flex-1 text-base font-bold text-neutral-800">
+                  Used in ride mode
+                </span>
+              ) : (
+                <BigButton size="sm" className="flex-1" onClick={() => onActivate(v.id)}>
                   SET ACTIVE
                 </BigButton>
               )}
-              <BigButton
-                tone="danger"
-                className={`min-h-12 px-3 text-base ${active ? 'ml-auto !w-auto' : '!w-auto'}`}
+              <button
+                type="button"
                 onClick={() => confirmDelete(v.id, v.name)}
                 aria-label={`Delete ${v.name}`}
+                className="min-h-11 shrink-0 cursor-pointer border-2 border-[#991b1b] bg-white px-3 text-sm font-black text-[#991b1b] active:translate-y-px"
               >
                 DELETE
-              </BigButton>
+              </button>
             </div>
           </div>
         )
@@ -144,9 +145,11 @@ export function StageScreen({
         <FileButton accept=".gpx,application/gpx+xml" multiple onFiles={onAddVariants}>
           + ADD GPX FILE
         </FileButton>
-        <BigButton tone="strava" onClick={() => setStravaKind('variant')}>
-          + IMPORT FROM STRAVA
-        </BigButton>
+        {!openStravaKind && (
+          <BigButton tone="strava" onClick={() => setStravaKind('variant')}>
+            + IMPORT FROM STRAVA
+          </BigButton>
+        )}
       </div>
 
       {openStravaKind && (

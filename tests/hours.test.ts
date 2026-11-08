@@ -22,6 +22,14 @@ describe('opening hours', () => {
     })
   })
 
+  it('treats a day missing from fully parsed rules as closed', () => {
+    const saturdayMorning = new Date(2026, 10, 7, 10, 30)
+    expect(openingState('Mo-Fr 07:00-12:00,14:00-18:30', saturdayMorning)).toMatchObject({
+      status: 'closed',
+      label: 'Closed today · opens Mon 07:00',
+    })
+  })
+
   it('returns unknown for unsupported complex rules', () => {
     expect(openingState('sunrise-sunset').status).toBe('unknown')
   })

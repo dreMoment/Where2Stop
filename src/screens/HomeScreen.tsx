@@ -55,7 +55,7 @@ export function HomeScreen({
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden p-3">
       <div className="flex shrink-0 items-center justify-between gap-3">
-        <h1 className="m-0 text-4xl font-black leading-none tracking-tight">Where2Stop</h1>
+        <h1 className="m-0 min-w-0 text-[2rem] font-black leading-none tracking-tight">Where2Stop</h1>
         <button
           type="button"
           className="min-h-12 shrink-0 cursor-pointer border-4 border-black bg-white px-3 text-base font-black active:translate-y-px"
@@ -76,7 +76,7 @@ export function HomeScreen({
             aria-hidden
             className={`inline-block h-2.5 w-2.5 rounded-full ${online ? 'bg-[#16a34a]' : 'bg-[#dc2626]'}`}
           />
-          {online ? 'ONLINE · ready to add routes' : 'OFFLINE · using saved data'}
+          {online ? 'ONLINE' : 'OFFLINE · saved data'}
         </p>
         <button
           type="button"
@@ -120,10 +120,11 @@ export function HomeScreen({
                       </div>
                     ) : (
                       <>
-                        <div className="mt-1 truncate text-base font-bold">
-                          {active ? `${active.name} · ${formatKm(active.distanceKm)}` : 'No active route'}
+                        <div className="mt-1 line-clamp-2 text-base font-bold">
+                          {active ? active.name : 'No active route'}
                         </div>
                         <div className="mt-0.5 text-base font-semibold text-neutral-700">
+                          {active ? `${formatKm(active.distanceKm)} · ` : ''}
                           {water} water · {grocery} grocery
                           {stage.variants.length > 1 ? ` · ${stage.variants.length} variants` : ''}
                         </div>

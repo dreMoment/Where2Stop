@@ -1,7 +1,10 @@
 import type { Stop, StopType, TrackPoint } from '../types'
 import { directionToStopDeg, formatKm, type LocatedPoint } from '../geo'
 import { openingState } from '../hours'
-import { formatReach, isBehind, visibleStops } from '../reach'
+import { formatReach, isBehind, reachKm, visibleStops } from '../reach'
+
+/** Show the live direction arrow only for stops this close (km of riding). */
+const NEAR_ARROW_KM = 1.5
 
 export function StopList({
   stops,
@@ -106,7 +109,12 @@ export function StopCard({
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const closed = hours?.status === 'closed'
   const reach = fromKm != null ? formatReach(stop, fromKm, { track, user }) : null
-  const arrowDeg = reach?.arrowDeg ?? directionToStopDeg(stop, { track, user, fromKm })
+  // Which side of the road the stop is on, from the route heading at the stop itself.
+  const roadSide = sideLabel(directionToStopDeg(stop, { track }))
+  const sideText = roadSide === 'LEFT' || roadSide === 'RIGHT' ? `${roadSide.toLowerCase()} side` : null
+  // A live bearing only means something with GPS and when the stop is close.
+  const arrowDeg =
+    reach && user && fromKm != null && reachKm(stop, fromKm) <= NEAR_ARROW_KM ? reach.arrowDeg : null
   const side = sideLabel(arrowDeg)
   const detourKm = stop.distFromRouteM / 1000
   const palette = closed
@@ -115,11 +123,10 @@ export function StopCard({
       ? 'bg-[#dbeafe] border-black'
       : 'bg-[#dcfce7] border-black'
 
+  const detourText = `+${formatShort(detourKm)} detour${sideText ? `, ${sideText}` : ''}`
   const routeLine = reach
-    ? `${formatShort(Math.abs(stop.alongKm - (fromKm ?? 0)))} ${reach.back ? 'back' : 'ahead'} on route + ${formatShort(detourKm)} off route`
-    : `km ${stop.alongKm.toFixed(1)} · ${formatShort(detourKm)} ${
-        side === 'LEFT' || side === 'RIGHT' ? `${side.toLowerCase()} of route` : 'off route'
-      }`
+    ? `${formatShort(Math.abs(stop.alongKm - (fromKm ?? 0)))} ${reach.back ? 'back' : ''} on route · ${detourText}`.replace('  ', ' ')
+    : `km ${stop.alongKm.toFixed(1)} · ${detourText}`
 
   return (
     <div
@@ -173,17 +180,18 @@ export function StopCard({
       {hours && (
         <div className="mt-2 border-t-2 border-black/20 pt-2">
           <div
-            className={`text-lg font-black ${hours.status === 'unknown' ? 'font-semibold text-neutral-700' : ''}`}
+            className={`text-lg font-black ${hours.status === 'unknown' ? 'text-neutral-800' : ''}`}
           >
-            {hours.status !== 'unknown'
-              ? hours.label
-              : hours.raw
-                ? `Hours: ${hours.raw}`
-                : 'Opening hours unknown'}
+            {hours.status === 'unknown' ? 'Opening status unknown' : hours.label}
           </div>
-          {hours.raw && hours.status !== 'unknown' && (
+          {hours.raw && (
             <div className="break-words text-sm font-semibold text-neutral-700">{hours.raw}</div>
           )}
+        </div>
+      )}
+      {onClick && (
+        <div className="mt-2 text-right text-sm font-black" aria-hidden>
+          MAP →
         </div>
       )}
     </div>

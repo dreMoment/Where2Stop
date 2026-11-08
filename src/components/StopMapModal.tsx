@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { haversineM, nearestOnTrack, withAlong } from '../geo'
 import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
-import { escapeHtml, osmTileLayer } from '../map'
+import { osmTileLayer } from '../map'
 import { StopTypeTag } from './StopList'
 import type { Stop, TrackPoint } from '../types'
 
@@ -97,18 +98,14 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       ).addTo(overlay)
     }
 
-    const marker = L.circleMarker([s.lat, s.lon], {
+    L.circleMarker([s.lat, s.lon], {
       radius: 16,
       color: '#111',
       weight: 4,
       fillColor: color,
       fillOpacity: 1,
-    })
-      .bindPopup(
-        `<b>${escapeHtml(s.name)}</b><br/>${s.type === 'water' ? 'WATER' : 'GROCERY'}`,
-        { autoClose: false, closeOnClick: false },
-      )
-      .addTo(overlay)
+      interactive: false,
+    }).addTo(overlay)
 
     if (u) {
       if (youRef.current) {
@@ -126,7 +123,6 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       fittedStopIdRef.current = s.osmId
     }
     scheduleMapRefresh(map)
-    window.setTimeout(() => marker.openPopup(), 0)
   }, [])
 
   useLayoutEffect(() => {
@@ -137,8 +133,18 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   useLayoutEffect(() => {
     openedAtRef.current = performance.now()
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    closeRef.current?.focus({ preventScroll: true })
-    return () => previous?.focus({ preventScroll: true })
+    dialogRef.current?.focus({ preventScroll: true })
+    // Make the screen behind the modal unreachable and stop it scrolling.
+    const root = document.getElementById('root')
+    const body = document.body
+    const prevOverflow = body.style.overflow
+    if (root) root.inert = true
+    body.style.overflow = 'hidden'
+    return () => {
+      if (root) root.inert = false
+      body.style.overflow = prevOverflow
+      previous?.focus({ preventScroll: true })
+    }
   }, [])
 
   useLayoutEffect(() => {
@@ -250,11 +256,12 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     return () => window.removeEventListener('keydown', onKey)
   }, [requestClose])
 
-  return (
+  return createPortal(
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-[2000] bg-white"
+      className="fixed inset-0 z-[2000] bg-white outline-none"
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-labelledby="stop-map-title"
     >
@@ -299,7 +306,8 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
         className="absolute left-0 right-0 bottom-0 bg-[#ddd]"
         style={{ top: headerPx > 0 ? headerPx : '9rem' }}
       />
-    </div>
+    </div>,
+    document.body,
   )
 }
 

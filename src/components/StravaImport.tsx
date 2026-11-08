@@ -141,17 +141,15 @@ export function StravaImportPanel({
 
   return (
     <div className="flex flex-col gap-3 border-4 border-[#fc4c02] bg-[#fff7f2] p-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="m-0 text-xl font-black">Import from Strava</h3>
-          <p className="m-0 mt-1 text-base font-semibold text-neutral-800">
-            Pick a saved Strava route. The GPX is downloaded and stored on this phone for offline use.
-          </p>
-        </div>
-        <BigButton className="!w-auto !min-h-12 shrink-0 px-3 text-base" onClick={onClose}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="m-0 text-xl font-black">Import from Strava</h3>
+        <BigButton size="sm" className="!w-auto shrink-0" onClick={onClose}>
           CLOSE
         </BigButton>
       </div>
+      <p className="m-0 text-base font-semibold text-neutral-800">
+        Pick a saved Strava route. The GPX is downloaded and stored on this phone for offline use.
+      </p>
 
       {error && (
         <div
@@ -163,7 +161,7 @@ export function StravaImportPanel({
       )}
 
       {!configured && (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 border-4 border-[#b45309] bg-[#fef3c7] px-3 py-2">
           <p className="m-0 text-lg font-bold">
             Strava import isn't available on this server yet. Use + ADD GPX FILE instead.
           </p>

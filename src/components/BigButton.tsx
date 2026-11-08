@@ -12,19 +12,30 @@ const tones: Record<Tone, string> = {
   danger: 'bg-white text-[#991b1b] border-[#991b1b]',
 }
 
+export type Size = 'xl' | 'lg' | 'md' | 'sm'
+
+const sizes: Record<Size, string> = {
+  xl: 'min-h-20 px-4 py-3 text-2xl',
+  lg: 'min-h-16 px-4 py-3 text-xl',
+  md: 'min-h-14 px-3 py-2 text-lg',
+  sm: 'min-h-11 px-3 py-1.5 text-base',
+}
+
 export function BigButton({
   tone = 'plain',
+  size = 'lg',
   className = '',
   children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   tone?: Tone
+  size?: Size
   children: ReactNode
 }) {
   return (
     <button
       type="button"
-      className={`w-full min-h-16 px-4 py-3 text-left text-xl font-black leading-tight border-4 rounded-none cursor-pointer active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${className}`}
+      className={`w-full text-left font-black leading-tight border-4 rounded-none cursor-pointer active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 ${sizes[size]} ${tones[tone]} ${className}`}
       {...props}
     >
       {children}
@@ -79,7 +90,7 @@ export function TopBar({
   right?: ReactNode
 }) {
   return (
-    <div className="sticky top-0 z-[1100] -mx-3 -mt-3 mb-1 flex items-stretch gap-2 border-b-4 border-black bg-white p-2">
+    <div className="sticky top-0 z-[1100] -mx-3 -mt-3 mb-1 flex items-stretch gap-2 border-b-4 border-black bg-white px-3 py-2">
       <button
         type="button"
         onClick={onBack}

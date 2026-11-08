@@ -30,10 +30,12 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
 
   let ranges: [number, number][] | null = null
   let overnightRanges: [number, number][] = []
+  let parsedRules = 0
 
   for (const rule of rules) {
     const parsed = parseRule(rule)
     if (!parsed) continue
+    parsedRules += 1
     if (parsed.days.has(day)) ranges = parsed.off ? [] : parsed.ranges
     if (parsed.days.has(previousDay)) {
       overnightRanges = parsed.off
@@ -43,6 +45,16 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
   }
 
   if (ranges == null && overnightRanges.length === 0) {
+    // Every rule was understood and none covers today: in OSM syntax that
+    // means the place is closed today.
+    if (parsedRules > 0 && parsedRules === rules.length) {
+      const next = nextOpenLabel(rules, now)
+      return {
+        status: 'closed',
+        label: next ? `Closed today · opens ${next}` : 'Closed today',
+        raw: text,
+      }
+    }
     return { status: 'unknown', label: text, raw: text }
   }
   const activeRanges = [...(ranges ?? []), ...overnightRanges]
