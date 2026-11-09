@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { MapView } from './MapView'
 import { useFocusTrap } from '../hooks/useFocusTrap'
+import { useBackToClose } from '../hooks/useBackToClose'
 import type { Stop, TrackPoint } from '../types'
 
 /** Full-screen route map for ride mode: the stop cards stay where they were underneath. */
@@ -15,6 +16,7 @@ export function MapSheet({
   fromKm,
   now,
   next = [],
+  status,
   onStopClick,
   onClose,
 }: {
@@ -28,12 +30,20 @@ export function MapSheet({
   now?: Date
   /** Next stops to summarise under the map, with their distance text. */
   next?: Array<{ stop: Stop; distance: string }>
+  /** Live ride status (GPS, off route, alerts) kept visible over the map. */
+  status?: ReactNode
   onStopClick: (stop: Stop) => void
   onClose: () => void
 }) {
   const sheetRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
+  const closeRef = useRef<() => void>(() => onCloseRef.current())
   useFocusTrap(sheetRef)
+  const close = useBackToClose(onClose)
+  useLayoutEffect(() => {
+    closeRef.current = close
+  }, [close])
+  const [showKey, setShowKey] = useState(false)
   const chips = Object.fromEntries(next.map((entry) => [entry.stop.osmId, entry.distance]))
 
   useLayoutEffect(() => {
@@ -58,7 +68,7 @@ export function MapSheet({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       // The stop map sits on top of this sheet and handles its own Escape.
-      if (event.key === 'Escape' && !document.querySelector('[data-stop-map]')) onCloseRef.current()
+      if (event.key === 'Escape' && !document.querySelector('[data-stop-map]')) closeRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -80,15 +90,25 @@ export function MapSheet({
         </h2>
         <button
           type="button"
-          onClick={() => onCloseRef.current()}
+          onClick={() => setShowKey((v) => !v)}
+          aria-expanded={showKey}
+          className="ml-auto min-h-12 shrink-0 cursor-pointer border-4 border-black bg-white px-3 text-base font-black active:translate-y-px"
+        >
+          KEY
+        </button>
+        <button
+          type="button"
+          onClick={close}
           className="min-h-14 shrink-0 cursor-pointer border-4 border-black bg-black px-4 text-lg font-black text-white active:translate-y-px"
         >
           CLOSE
         </button>
       </div>
+      {status}
       <div className="min-h-0 flex-1">
         <MapView
           fill
+          showLegend={showKey}
           points={points}
           stops={stops}
           user={user}
@@ -111,11 +131,17 @@ export function MapSheet({
                 stop.type === 'water' ? 'bg-[#dbeafe]' : 'bg-[#dcfce7]'
               }`}
             >
-              <span className="shrink-0 text-xs font-black uppercase">
-                Next {stop.type}
+              <span
+                aria-hidden
+                className={`stop-pin shrink-0 stop-pin--${stop.type}`}
+              >
+                {stop.type === 'water' ? 'W' : 'G'}
               </span>
-              <span className="shrink-0 text-lg font-black tabular-nums">{distance}</span>
-              <span className="min-w-0 flex-1 truncate text-base font-bold">{stop.name}</span>
+              <span className="sr-only">Next {stop.type}: </span>
+              <span className="w-20 shrink-0 text-lg font-black tabular-nums">{distance}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 text-base font-bold leading-tight">
+                {stop.name}
+              </span>
               <span aria-hidden className="text-xl font-black">
                 →
               </span>

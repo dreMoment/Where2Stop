@@ -20,6 +20,11 @@ export function HomeScreen({
   const [stageCount, setStageCount] = useState(String(race.stages.length))
   const dialogRef = useRef<HTMLDialogElement>(null)
   const currentStageCount = race.stages.length
+  const pendingCount = Number(stageCount)
+  const removing =
+    Number.isFinite(pendingCount) && pendingCount >= MIN_STAGE_COUNT
+      ? Math.max(0, currentStageCount - Math.trunc(pendingCount))
+      : 0
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -59,7 +64,9 @@ export function HomeScreen({
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden p-3">
       <div className="flex shrink-0 items-center justify-between gap-3">
-        <h1 className="m-0 min-w-0 text-[2rem] font-black leading-none tracking-tight">Where2Stop</h1>
+        <h1 tabIndex={-1} className="m-0 min-w-0 text-[2rem] font-black leading-none tracking-tight outline-none">
+          Where2Stop
+        </h1>
         <button
           type="button"
           className="min-h-12 shrink-0 cursor-pointer border-4 border-black bg-white px-3 text-base font-black active:translate-y-px"
@@ -213,13 +220,27 @@ export function HomeScreen({
               </button>
             </div>
           </div>
-          <p className="m-0 text-base font-semibold text-neutral-700">
-            Choose {MIN_STAGE_COUNT}–{MAX_STAGE_COUNT} stages. Reducing the count deletes removed
-            stages and their saved routes.
-          </p>
+          {removing > 0 ? (
+            <p
+              className="m-0 border-4 border-[#991b1b] bg-[#fee2e2] p-2 text-base font-bold text-[#7f1d1d]"
+              role="alert"
+            >
+              This deletes {removing === 1 ? 'the last stage' : `the last ${removing} stages`} and
+              their saved routes from this phone.
+            </p>
+          ) : (
+            <p className="m-0 text-base font-semibold text-neutral-700">
+              Choose {MIN_STAGE_COUNT}–{MAX_STAGE_COUNT} stages.
+            </p>
+          )}
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <BigButton align="center" className="sm:w-auto sm:flex-1" tone="dark" type="submit">
-              APPLY
+            <BigButton
+              align="center"
+              className={`sm:w-auto sm:flex-1 ${removing > 0 ? '!bg-[#991b1b] !border-[#991b1b] !text-white' : ''}`}
+              tone="dark"
+              type="submit"
+            >
+              {removing > 0 ? `APPLY · DELETE ${removing} STAGE${removing === 1 ? '' : 'S'}` : 'APPLY'}
             </BigButton>
             <BigButton
               align="center"

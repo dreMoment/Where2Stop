@@ -39,90 +39,98 @@ export function VariantScreen({
   const isActive = stage.activeVariantId === variant.id
 
   return (
-    <div className="flex flex-col gap-3 p-3 pb-10">
-      <TopBar backLabel={stage.name} onBack={onBack} />
-      <div>
-        {isActive && (
-          <span className="mb-1 inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
-            ACTIVE ROUTE
-          </span>
-        )}
-        <h1 className="m-0 text-3xl font-black leading-tight">{variant.name}</h1>
-        <p className="m-0 mt-1 text-lg font-bold">
-          <Facts items={[formatKm(variant.distanceKm), `${water} water`, `${grocery} grocery`]} />
-        </p>
-        <p className="m-0 mt-1 text-base font-semibold text-neutral-700">
-          {variant.fetchedAt ? `Stops saved ${formatSavedAt(variant.fetchedAt)}` : 'Stops not fetched yet'}
-          <span className="block break-all">
-            {variant.source === 'strava' ? 'Imported from Strava' : `File: ${variant.filename}`}
-          </span>
-        </p>
+    <div className="flex flex-col gap-3 p-3 pb-10 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+      <div className="lg:col-span-2">
+        <TopBar backLabel={stage.name} onBack={onBack} />
       </div>
-      {!isActive && (
-        <BigButton tone="dark" onClick={onActivate}>
-          SET AS ACTIVE ROUTE
-        </BigButton>
-      )}
+      <div className="flex flex-col gap-3 lg:sticky lg:top-24">
+        <div>
+          {isActive && (
+            <span className="mb-1 inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
+              ACTIVE ROUTE
+            </span>
+          )}
+          <h1 tabIndex={-1} className="m-0 text-3xl font-black leading-tight outline-none">
+            {variant.name}
+          </h1>
+          <p className="m-0 mt-1 text-lg font-bold">
+            <Facts items={[formatKm(variant.distanceKm), `${water} water`, `${grocery} grocery`]} />
+          </p>
+          <p className="m-0 mt-1 text-base font-semibold text-neutral-700">
+            {variant.fetchedAt ? `Stops saved ${formatSavedAt(variant.fetchedAt)}` : 'Stops not fetched yet'}
+            <span className="block break-all">
+              {variant.source === 'strava' ? 'Imported from Strava' : `File: ${variant.filename}`}
+            </span>
+          </p>
+        </div>
+        {!isActive && (
+          <BigButton tone="dark" onClick={onActivate}>
+            SET AS ACTIVE ROUTE
+          </BigButton>
+        )}
 
-      {variant.fetchError && (
-        <p className="m-0 border-4 border-[#991b1b] bg-[#fee2e2] p-3 text-lg font-bold text-[#7f1d1d]" role="alert">
-          Could not find stops for this route: {variant.fetchError}
-        </p>
-      )}
+        {variant.fetchError && (
+          <p className="m-0 border-4 border-[#991b1b] bg-[#fee2e2] p-3 text-lg font-bold text-[#7f1d1d]" role="alert">
+            Could not find stops for this route: {variant.fetchError}
+          </p>
+        )}
 
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <h2 className="m-0 text-2xl font-black">Map</h2>
-        <button
-          type="button"
+        <BigButton
+          size="md"
+          className="mt-2"
           onClick={() => setShowMap((v) => !v)}
           aria-expanded={showMap}
-          className="min-h-11 cursor-pointer border-4 border-black bg-white px-3 text-base font-black active:translate-y-px"
         >
-          {showMap ? 'HIDE' : 'SHOW'}
-        </button>
+          <span className="flex items-center justify-between gap-3">
+            <span>{showMap ? 'HIDE MAP' : 'SHOW MAP'}</span>
+            <span aria-hidden>{showMap ? '▲' : '▼'}</span>
+          </span>
+        </BigButton>
+        {showMap && !selectedStop && (
+          <MapView
+            className="h-80 w-full border-4 border-black lg:h-[60vh]"
+            points={variant.points}
+            stops={variant.stops}
+            now={now}
+            onStopClick={setSelectedStop}
+          />
+        )}
       </div>
-      {showMap && !selectedStop && (
-        <MapView
-          className="h-80 w-full border-4 border-black"
-          points={variant.points}
+
+      <div className="flex flex-col gap-3">
+        <h2 className="m-0 mt-3 text-2xl font-black lg:mt-0">Stops along the route</h2>
+        <StopFilters value={filter} onChange={setFilter} />
+
+        <StopList
           stops={variant.stops}
+          filter={filter}
           now={now}
+          track={track}
+          emptyText={
+            variant.fetchedAt
+              ? 'No stops of this type within reach of the route.'
+              : 'No stops yet. They are found automatically when a GPX is added, and stay on this phone.'
+          }
           onStopClick={setSelectedStop}
         />
-      )}
 
-      <h2 className="m-0 mt-3 text-2xl font-black">Stops along the route</h2>
-      <StopFilters value={filter} onChange={setFilter} />
-
-      <StopList
-        stops={variant.stops}
-        filter={filter}
-        now={now}
-        track={track}
-        emptyText={
-          variant.fetchedAt
-            ? 'No stops of this type within reach of the route.'
-            : 'No stops yet. They are found automatically when a GPX is added, and stay on this phone.'
-        }
-        onStopClick={setSelectedStop}
-      />
-
-      <div className="mt-6 border-t-4 border-black pt-4">
-        <button
-          type="button"
-          onClick={() => {
-            if (
-              window.confirm(
-                `Delete “${variant.name}”? Its saved GPX and stops will be removed from this phone.`,
-              )
-            ) {
-              onDelete()
-            }
-          }}
-          className="min-h-12 cursor-pointer border-4 border-[#991b1b] bg-white px-4 text-base font-black text-[#991b1b] active:translate-y-px"
-        >
-          DELETE THIS VARIANT
-        </button>
+        <div className="mt-6 border-t-4 border-black pt-4">
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Delete “${variant.name}”? Its saved GPX and stops will be removed from this phone.`,
+                )
+              ) {
+                onDelete()
+              }
+            }}
+            className="min-h-12 cursor-pointer border-4 border-[#991b1b] bg-white px-4 text-base font-black text-[#991b1b] active:translate-y-px"
+          >
+            DELETE THIS VARIANT
+          </button>
+        </div>
       </div>
 
       {selectedStop && (

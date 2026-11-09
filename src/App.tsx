@@ -36,6 +36,45 @@ export default function App({
   )
   const importQueueRef = useRef<Promise<void>>(Promise.resolve())
 
+  // Screens live in browser history so the phone's Back gesture retraces them.
+  useEffect(() => {
+    window.history.replaceState({ screen, screenDepth: 0 }, '')
+    const onPop = (event: PopStateEvent) => {
+      const next = (event.state as { screen?: Screen } | null)?.screen
+      if (next) setScreen(next)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // Only on first mount: later screens are pushed by goTo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const goTo = useCallback((next: Screen) => {
+    const depth = (window.history.state as { screenDepth?: number } | null)?.screenDepth ?? 0
+    window.history.pushState({ screen: next, screenDepth: depth + 1 }, '')
+    setScreen(next)
+  }, [])
+
+  /** In-app back: use real history when the parent screen is the previous entry. */
+  const goBack = useCallback((parent: Screen) => {
+    const depth = (window.history.state as { screenDepth?: number } | null)?.screenDepth ?? 0
+    if (depth > 0) {
+      window.history.back()
+    } else {
+      window.history.replaceState({ screen: parent, screenDepth: 0 }, '')
+      setScreen(parent)
+    }
+  }, [])
+
+  // Move focus to the new screen's heading so screen readers announce it.
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('#root h1')?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    })
+    return () => window.cancelAnimationFrame(id)
+  }, [screen])
+
   useEffect(() => {
     const on = () => setOnline(true)
     const off = () => setOnline(false)
@@ -236,7 +275,9 @@ export default function App({
 
   return (
     <div
-      className={`max-w-xl mx-auto bg-white text-black sm:border-x-4 sm:border-black ${
+      className={`mx-auto bg-white text-black sm:border-x-4 sm:border-black ${
+        screen.name === 'variant' ? 'max-w-xl lg:max-w-6xl' : 'max-w-xl'
+      } ${
         screen.name === 'home' ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-svh'
       }`}
     >
@@ -271,7 +312,7 @@ export default function App({
           <HomeScreen
             race={race}
             online={online}
-            onOpenStage={(stageId) => setScreen({ name: 'stage', stageId })}
+            onOpenStage={(stageId) => goTo({ name: 'stage', stageId })}
             onSetStageCount={(count) => {
               setError(null)
               void setStageCount(count).catch((cause: unknown) => {
@@ -287,13 +328,13 @@ export default function App({
           importedStravaRouteIds={importedStravaRouteIds}
           initialStravaKind={pendingStravaKind}
           onStravaPanelOpened={() => setPendingStravaKind(null)}
-          onBack={() => setScreen({ name: 'home' })}
+          onBack={() => goBack({ name: 'home' })}
           onRename={(name) =>
             updateStage(stage.id, (current) => ({ ...current, name }), 'Could not rename stage.')
           }
           onAddVariants={(files, options) => addVariantsToStage(stage.id, files, options)}
           onOpenVariant={(variantId) =>
-            setScreen({ name: 'variant', stageId: stage.id, variantId })
+            goTo({ name: 'variant', stageId: stage.id, variantId })
           }
           onActivate={(variantId) =>
             updateStage(
@@ -302,16 +343,16 @@ export default function App({
               'Could not activate variant.',
             )
           }
-          onRide={() => setScreen({ name: 'ride', stageId: stage.id })}
+          onRide={() => goTo({ name: 'ride', stageId: stage.id })}
         />
       ) : null}
       {screen.name === 'variant' && stage && variant ? (
         <VariantScreen
           stage={stage}
           variant={variant}
-          onBack={() => setScreen({ name: 'stage', stageId: stage.id })}
+          onBack={() => goBack({ name: 'stage', stageId: stage.id })}
           onDelete={() => {
-            setScreen({ name: 'stage', stageId: stage.id })
+            goBack({ name: 'stage', stageId: stage.id })
             deleteVariant(stage.id, variant.id)
           }}
           onActivate={() =>
@@ -327,7 +368,7 @@ export default function App({
         <RideScreen
           stage={stage}
           variant={variant}
-          onBack={() => setScreen({ name: 'stage', stageId: stage.id })}
+          onBack={() => goBack({ name: 'stage', stageId: stage.id })}
           onChangeVariant={(variantId) =>
             updateStage(
               stage.id,

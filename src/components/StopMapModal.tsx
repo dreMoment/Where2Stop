@@ -12,6 +12,7 @@ import { stopIcon } from '../leafletStops'
 import { detourText } from '../stopText'
 import { Facts } from './BigButton'
 import { useFocusTrap } from '../hooks/useFocusTrap'
+import { useBackToClose } from '../hooks/useBackToClose'
 import type { Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -72,10 +73,11 @@ export function StopMapModal({
     others: Stop[]
   }>({ stop, points, user: userProp ?? null, others })
 
+  const closeViaHistory = useBackToClose(onClose)
   const requestClose = useCallback(() => {
     if (performance.now() - openedAtRef.current < OPEN_GRACE_MS) return
-    onCloseRef.current()
-  }, [])
+    closeViaHistory()
+  }, [closeViaHistory])
 
   const [headerPx, setHeaderPx] = useState(0)
   const [gpsUser, setGpsUser] = useState<{ lat: number; lon: number } | null>(null)

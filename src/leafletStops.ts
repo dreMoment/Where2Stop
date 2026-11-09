@@ -29,7 +29,9 @@ export function stopIcon(stop: Stop, state: PinState = {}): L.DivIcon {
   ]
     .filter(Boolean)
     .join(' ')
-  const chip = state.chip ? `<span class="stop-chip">${escapeHtml(state.chip)}</span>` : ''
+  const chip = state.chip
+    ? `<span class="stop-chip stop-chip--${stop.type}">${stop.type === 'water' ? 'W' : 'G'} ${escapeHtml(state.chip)}</span>`
+    : ''
   return L.divIcon({
     className: 'stop-pin-hit',
     html: `<span class="${classes}" aria-hidden="true">${glyph}</span>${chip}`,

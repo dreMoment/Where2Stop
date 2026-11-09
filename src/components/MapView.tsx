@@ -22,6 +22,8 @@ type Props = {
   fill?: boolean
   /** Distance chips for highlighted stops, keyed by osmId. */
   chips?: Record<string, string>
+  /** Show the symbol legend under the map (default true). */
+  showLegend?: boolean
   className?: string
   now?: Date
   onStopClick?: (stop: Stop) => void
@@ -36,6 +38,7 @@ export function MapView({
   fromKm,
   fill = false,
   chips,
+  showLegend = true,
   className,
   now,
   onStopClick,
@@ -216,7 +219,7 @@ export function MapView({
         className={fill ? 'min-h-0 w-full flex-1 border-y-4 border-black' : (className ?? 'h-64 w-full border-4 border-black')}
       />
       <p
-        className={`m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-base font-bold ${fill ? 'safe-x safe-bottom pt-1' : ''}`}
+        className={`m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-base font-bold ${fill ? 'safe-x pt-1' : ''} ${showLegend ? '' : 'hidden'}`}
         aria-hidden
       >
         <span className="inline-flex items-center gap-1">

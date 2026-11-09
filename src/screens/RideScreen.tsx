@@ -57,6 +57,7 @@ export function RideScreen({
   const [fakeGps, setFakeGps] = useState(false)
   const [alertsMuted, setAlertsMuted] = useState(false)
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const [lastFixAt, setLastFixAt] = useState<number | null>(null)
   const [gpsBlocked, setGpsBlocked] = useState(false)
   const [showAllAhead, setShowAllAhead] = useState(false)
@@ -226,9 +227,9 @@ export function RideScreen({
     : []
   const groceryHero = nextOpenGrocery ?? nextGroceries[0]
   const heroIds = new Set([nextWaters[0]?.osmId, groceryHero?.osmId].filter(Boolean))
-  const later = [...nextWaters, ...groceryWindow]
-    .filter((stop) => !heroIds.has(stop.osmId) && !isClosed(stop))
-    .sort((a, b) => a.alongKm - b.alongKm)
+  // Strictly the next stops in route order (both types), so nothing is skipped.
+  const later = visibleStops(variant.stops, 'all', fromKm)
+    .filter((stop) => !isBehind(stop, fromKm) && !heroIds.has(stop.osmId) && !isClosed(stop))
     .slice(0, 4)
   const waterHero = nextWaters[0]
   const groceryHeroUnknown =
@@ -254,6 +255,8 @@ export function RideScreen({
       ? 'along the route once back on it'
       : 'to reach, incl. detour'
   const savedOffline = variant.fetchedAt != null && !variant.fetchError
+  const nextUp =
+    firstId != null ? [waterHero, groceryHero].find((stop) => stop?.osmId === firstId) : undefined
   const aheadCount = visibleStops(variant.stops, filter, fromKm).filter(
     (stop) => !isBehind(stop, fromKm),
   ).length
@@ -300,11 +303,21 @@ export function RideScreen({
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="m-0 text-sm font-black uppercase tracking-wide text-neutral-700">
-            {stage.name}
-            {savedOffline ? ' · saved offline ✓' : ' · stops not saved'}
+          <p className="m-0 flex flex-wrap items-center gap-x-2 text-sm font-black uppercase tracking-wide text-neutral-700">
+            <span className="whitespace-nowrap">{stage.name}</span>
+            <span
+              className={`whitespace-nowrap ${savedOffline ? 'text-[#14532d]' : 'text-[#991b1b]'}`}
+            >
+              {savedOffline ? '✓ Offline ready' : '! Stops not saved'}
+            </span>
           </p>
-          <h1 className="m-0 line-clamp-2 text-xl font-black leading-tight">{variant.name}</h1>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="m-0 line-clamp-1 text-xl font-black leading-tight outline-none"
+          >
+            {variant.name}
+          </h1>
           {stage.variants.length > 1 && (
             <button
               type="button"
@@ -391,9 +404,9 @@ export function RideScreen({
           <button
             type="button"
             onClick={() => openMap(true)}
-            className="min-h-14 w-16 shrink-0 cursor-pointer border-4 border-black bg-white text-center text-base font-black text-black active:translate-y-px"
+            className="min-h-14 w-[5.5rem] shrink-0 cursor-pointer border-4 border-black bg-white text-center text-sm font-black leading-tight text-black active:translate-y-px"
           >
-            MAP
+            SHOW ME
           </button>
           <button
             type="button"
@@ -403,6 +416,20 @@ export function RideScreen({
             {alertsMuted ? 'UNMUTE' : 'MUTE'}
           </button>
         </div>
+      )}
+      {nextUp && (
+        <button
+          type="button"
+          onClick={() => setSelectedStop(nextUp)}
+          className="flex min-h-12 w-full cursor-pointer items-center gap-2 border-4 border-black bg-black px-3 text-left text-white"
+        >
+          <span className="shrink-0 bg-[#fde047] px-1.5 text-sm font-black text-black">NEXT UP</span>
+          <span className="shrink-0 text-lg font-black tabular-nums">
+            {formatDist(reachKm(nextUp, fromKm))}
+          </span>
+          <span className="shrink-0 text-sm font-black uppercase">{nextUp.type}</span>
+          <span className="min-w-0 flex-1 truncate text-base font-bold">{nextUp.name}</span>
+        </button>
       )}
       {/* Fixed order (water, then grocery) so the layout can be learned; the nearer one is marked. */}
       <div className="flex flex-col gap-3">
@@ -422,7 +449,7 @@ export function RideScreen({
         </div>
         <div className="flex flex-col gap-3">
           <NextHero
-            title="Next open grocery"
+            title="Next grocery"
             tag="NEXT GROCERY"
             badge={firstId && firstId === groceryHero?.osmId ? 'NEXT UP' : undefined}
             distanceLabel={distanceLabel}
@@ -550,7 +577,37 @@ export function RideScreen({
           now={now}
           next={[waterHero, groceryHero]
             .filter((stop): stop is Stop => stop != null)
+            .sort((a, b) => reachKm(a, fromKm) - reachKm(b, fromKm))
             .map((stop) => ({ stop, distance: formatDist(reachKm(stop, fromKm)) }))}
+          status={
+            offRoute && along ? (
+              <div
+                className="safe-x flex items-center gap-2 border-y-4 border-black bg-[#9f1239] py-1.5 text-white"
+                role="alert"
+              >
+                <span className="min-w-0 flex-1 text-base font-black">
+                  OFF ROUTE · {formatDist(along.distM / 1000)} back to the track
+                  {alertsMuted ? ' · muted' : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => muteAlerts(!alertsMuted)}
+                  className="min-h-11 shrink-0 cursor-pointer border-4 border-black bg-white px-2 text-sm font-black text-black"
+                >
+                  {alertsMuted ? 'UNMUTE' : 'MUTE'}
+                </button>
+              </div>
+            ) : gpsState ? (
+              <p className={`safe-x m-0 border-y-2 py-1 text-sm font-black ${gpsState.className}`} role="status">
+                {gpsState.label}
+                {stale ? ' · distances use your last known position' : ''}
+              </p>
+            ) : (
+              <p className="safe-x m-0 border-y-2 border-black bg-neutral-100 py-1 text-sm font-black" role="status">
+                GPS OFF · distances from the stage start
+              </p>
+            )
+          }
           onStopClick={setSelectedStop}
           onClose={() => setShowMap(false)}
         />

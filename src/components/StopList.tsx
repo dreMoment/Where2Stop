@@ -109,11 +109,13 @@ export function StopCard({
   const arrowDeg =
     reach && user && fromKm != null && reachKm(stop, fromKm) <= NEAR_ARROW_KM ? reach.arrowDeg : null
   const side = sideLabel(arrowDeg)
+  // Thick left edge in the type colour makes long lists quick to scan.
   const palette = closed
-    ? 'bg-neutral-200 border-black'
+    ? 'bg-neutral-200 border-black border-l-[12px] border-l-neutral-500'
     : stop.type === 'water'
-      ? 'bg-[#dbeafe] border-black'
-      : 'bg-[#dcfce7] border-black'
+      ? 'bg-[#dbeafe] border-black border-l-[12px] border-l-[#1d4ed8]'
+      : 'bg-[#dcfce7] border-black border-l-[12px] border-l-[#15803d]'
+  const unknownHours = hours?.status === 'unknown'
 
   const totalKm = fromKm != null ? reachKm(stop, fromKm) : 0
   const onRouteKm = fromKm != null ? Math.abs(stop.alongKm - fromKm) : 0
@@ -129,7 +131,9 @@ export function StopCard({
     : null
   const spoken = [
     `${stop.name}, ${stop.type}${closed ? ', closed' : ''}`,
-    reach ? `${mainText} ${reach.back ? '' : distanceLabel}`.trim() : `km ${stop.alongKm.toFixed(1)}`,
+    reach ? `${mainText} ${reach.back ? '' : distanceLabel}`.trim() : null,
+    routeLine,
+    side ? `Direction: ${side.toLowerCase()}` : null,
     hoursText,
     'Open map',
   ]
@@ -168,6 +172,11 @@ export function StopCard({
             {closed && (
               <span className="inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
                 CLOSED
+              </span>
+            )}
+            {unknownHours && (
+              <span className="inline-block border-2 border-[#92400e] bg-[#fef3c7] px-1.5 py-0 text-sm font-black text-[#78350f]">
+                HOURS UNKNOWN
               </span>
             )}
           </div>

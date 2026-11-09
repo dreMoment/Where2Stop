@@ -35,6 +35,14 @@
     outline-offset: 3px;
     box-shadow: 0 0 0 3px #fde047;
   }
+
+  /* Headings and dialogs receive focus from code (screen changes), not from
+     the user, so they never show the ring. */
+  [tabindex='-1']:focus,
+  [tabindex='-1']:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 /* Leaflet ships unlayered CSS, so these overrides stay unlayered too. */
@@ -257,7 +265,8 @@ html body .leaflet-bar a.map-locate {
   top: 11px;
   padding: 1px 6px;
   border: 2px solid #000;
-  background: #fde047;
+  border-left-width: 8px;
+  background: #fff;
   color: #000;
   font-size: 13px;
   font-weight: 900;
@@ -266,4 +275,12 @@ html body .leaflet-bar a.map-locate {
 
 .map-overview .stop-pin-hit .stop-pin--closed {
   font-size: 9px;
+}
+
+.stop-chip--water {
+  border-left-color: #1d4ed8;
+}
+
+.stop-chip--grocery {
+  border-left-color: #15803d;
 }
