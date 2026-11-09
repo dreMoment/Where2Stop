@@ -222,14 +222,12 @@ export function RideScreen({
     stop.type === 'grocery' && openingState(stop.openingHours, now).status === 'closed'
   const groceryWindow = nextAheadN(variant.stops, 'grocery', fromKm, GROCERY_LOOKAHEAD)
   const nextOpenGrocery = groceryWindow.find((stop) => !isClosed(stop))
-  const skippedClosed = nextOpenGrocery
-    ? groceryWindow.slice(0, groceryWindow.indexOf(nextOpenGrocery))
-    : []
   const groceryHero = nextOpenGrocery ?? nextGroceries[0]
   const heroIds = new Set([nextWaters[0]?.osmId, groceryHero?.osmId].filter(Boolean))
-  // Strictly the next stops in route order (both types), so nothing is skipped.
+  // Strictly the next stops in route order (both types), so nothing is skipped;
+  // closed shops stay in the list with a CLOSED badge.
   const later = visibleStops(variant.stops, 'all', fromKm)
-    .filter((stop) => !isBehind(stop, fromKm) && !heroIds.has(stop.osmId) && !isClosed(stop))
+    .filter((stop) => !isBehind(stop, fromKm) && !heroIds.has(stop.osmId))
     .slice(0, 4)
   const waterHero = nextWaters[0]
   const groceryHeroUnknown =
@@ -255,8 +253,6 @@ export function RideScreen({
       ? 'along the route once back on it'
       : 'to reach, incl. detour'
   const savedOffline = variant.fetchedAt != null && !variant.fetchError
-  const nextUp =
-    firstId != null ? [waterHero, groceryHero].find((stop) => stop?.osmId === firstId) : undefined
   const aheadCount = visibleStops(variant.stops, filter, fromKm).filter(
     (stop) => !isBehind(stop, fromKm),
   ).length
@@ -314,7 +310,7 @@ export function RideScreen({
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="m-0 line-clamp-1 text-xl font-black leading-tight outline-none"
+            className="m-0 line-clamp-2 text-xl font-black leading-tight outline-none"
           >
             {variant.name}
           </h1>
@@ -417,20 +413,6 @@ export function RideScreen({
           </button>
         </div>
       )}
-      {nextUp && (
-        <button
-          type="button"
-          onClick={() => setSelectedStop(nextUp)}
-          className="flex min-h-12 w-full cursor-pointer items-center gap-2 border-4 border-black bg-black px-3 text-left text-white"
-        >
-          <span className="shrink-0 bg-[#fde047] px-1.5 text-sm font-black text-black">NEXT UP</span>
-          <span className="shrink-0 text-lg font-black tabular-nums">
-            {formatDist(reachKm(nextUp, fromKm))}
-          </span>
-          <span className="shrink-0 text-sm font-black uppercase">{nextUp.type}</span>
-          <span className="min-w-0 flex-1 truncate text-base font-bold">{nextUp.name}</span>
-        </button>
-      )}
       {/* Fixed order (water, then grocery) so the layout can be learned; the nearer one is marked. */}
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-3">
@@ -471,17 +453,6 @@ export function RideScreen({
                 {confirmedOpen.name} ({formatDist(reachKm(confirmedOpen, fromKm))})
               </span>
             </button>
-          )}
-          {skippedClosed.length > 0 && (
-            <p className="m-0 -mt-1 text-base font-bold text-neutral-800">
-              Skipped as closed now:{' '}
-              {skippedClosed.map((stop, index) => (
-                <span key={stop.osmId}>
-                  {index > 0 ? ', ' : ''}
-                  {stop.name} ({formatDist(reachKm(stop, fromKm))})
-                </span>
-              ))}
-            </p>
           )}
 
         </div>
@@ -567,7 +538,7 @@ export function RideScreen({
 
       {showMap && (
         <MapSheet
-          title={`Map · ${stage.name}`}
+          title={stage.name}
           points={variant.points}
           stops={variant.stops}
           user={gps}
