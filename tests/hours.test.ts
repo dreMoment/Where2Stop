@@ -51,6 +51,21 @@ describe('opening hours', () => {
     ).toBe(false)
   })
 
+  it('does not claim closed for the rest of today when part of a rule is ignored', () => {
+    const saturdayLateMorning = new Date(2026, 10, 7, 11, 0)
+    // "sunset" can't be read, so the afternoon range is unknown.
+    expect(
+      openingState('Sa 07:00-10:00,12:00-sunset', saturdayLateMorning).closedRestOfToday,
+    ).toBe(false)
+    // Holiday rules aren't evaluated, so they can't prove the shop is closed.
+    expect(
+      openingState('Sa 08:00-18:00; PH 08:00-10:00', saturdayLateMorning).closedRestOfToday,
+    ).not.toBe(true)
+    expect(
+      openingState('Sa 08:00-18:00; SH 08:00-10:00', saturdayLateMorning).closedRestOfToday,
+    ).not.toBe(true)
+  })
+
   it('does not count an opening at midnight as later today', () => {
     const saturdayNight = new Date(2026, 10, 7, 23, 0)
     const state = openingState('Sa 24:00-26:00', saturdayNight)

@@ -35,11 +35,13 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
   let ranges: [number, number][] | null = null
   let overnightRanges: [number, number][] = []
   let parsedRules = 0
+  let fullyParsedRules = 0
 
   for (const rule of rules) {
     const parsed = parseRule(rule)
     if (!parsed) continue
     parsedRules += 1
+    if (!parsed.partial) fullyParsedRules += 1
     if (parsed.days.has(day)) ranges = parsed.off ? [] : parsed.ranges
     if (parsed.days.has(previousDay)) {
       overnightRanges = parsed.off
@@ -47,6 +49,11 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
         : parsed.ranges.filter(([, end]) => end > 24 * 60)
     }
   }
+
+  // A skipped or partly read rule (month-specific, holiday, "sunset") might add
+  // hours today, so only claim "closed for the rest of today" when every rule
+  // was understood in full.
+  const allUnderstood = fullyParsedRules === rules.length
 
   if (ranges == null && overnightRanges.length === 0) {
     // Every rule was understood and none covers today: in OSM syntax that
@@ -57,14 +64,11 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
         status: 'closed',
         label: next ? `Closed today · opens ${next}` : 'Closed today',
         raw: text,
-        closedRestOfToday: true,
+        closedRestOfToday: allUnderstood,
       }
     }
     return { status: 'unknown', label: text, raw: text }
   }
-  // A skipped rule (e.g. a month-specific one) might add hours today, so only
-  // claim "closed for the rest of today" when every rule was understood.
-  const allUnderstood = parsedRules === rules.length
   const activeRanges = [...(ranges ?? []), ...overnightRanges]
   if (activeRanges.length === 0) {
     const next = nextOpenLabel(rules, now)
@@ -104,11 +108,21 @@ function stripComments(s: string): string {
   return s.replace(/"[^"]*"/g, ' ').replace(/\s+/g, ' ')
 }
 
-function parseRule(rule: string): { days: Set<number>; off: boolean; ranges: [number, number][] } | null {
+type ParsedRule = {
+  days: Set<number>
+  off: boolean
+  ranges: [number, number][]
+  /** Part of the rule was ignored (holiday selector, unreadable time range). */
+  partial: boolean
+}
+
+function parseRule(rule: string): ParsedRule | null {
   let text = rule.trim()
   if (!text || /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|week|year|\d{4})/i.test(text)) {
     return null
   }
+  // Holidays aren't evaluated, so a PH/SH rule is applied as if it were plain.
+  let partial = /\b(PH|SH)\b/i.test(text)
   text = text
     .replace(/\b(PH|SH)\b/gi, '')
     .replace(/,\s*,/g, ',')
@@ -131,7 +145,7 @@ function parseRule(rule: string): { days: Set<number>; off: boolean; ranges: [nu
     rest = text
   }
 
-  if (/^(off|closed)$/i.test(rest)) return { days, off: true, ranges: [] }
+  if (/^(off|closed)$/i.test(rest)) return { days, off: true, ranges: [], partial }
 
   const ranges: [number, number][] = []
   const chunks = rest.split(',').map((c) => c.trim()).filter(Boolean)
@@ -142,6 +156,7 @@ function parseRule(rule: string): { days: Set<number>; off: boolean; ranges: [nu
       continue
     }
     const span = chunk.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/)
+    if (!span || span[0].length !== chunk.length) partial = true
     if (!span) continue
     let start = Number(span[1]) * 60 + Number(span[2])
     let end = Number(span[3]) * 60 + Number(span[4])
@@ -149,7 +164,7 @@ function parseRule(rule: string): { days: Set<number>; off: boolean; ranges: [nu
     ranges.push([start, end])
   }
   if (ranges.length === 0) return null
-  return { days, off: false, ranges }
+  return { days, off: false, ranges, partial }
 }
 
 function parseDays(spec: string): Set<number> {
