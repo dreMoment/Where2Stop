@@ -21,7 +21,9 @@ export function StopFilters({
       {FILTERS.map((filter) => (
         <BigButton
           key={filter.value}
-          className="min-h-14 px-2 text-lg"
+          size="md"
+          align="center"
+          className="!px-1 tracking-tight"
           tone={value === filter.value ? filter.tone : 'plain'}
           aria-pressed={value === filter.value}
           onClick={() => onChange(filter.value)}

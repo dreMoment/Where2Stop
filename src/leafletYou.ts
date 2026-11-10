@@ -23,9 +23,10 @@ export function youPulseIcon(): L.DivIcon {
   })
 }
 
-export function youPulseMarker(lat: number, lon: number): L.Marker {
+export function youPulseMarker(lat: number, lon: number, pane?: string): L.Marker {
   return L.marker([lat, lon], {
     icon: youPulseIcon(),
+    ...(pane ? { pane } : {}),
     zIndexOffset: 1000,
     keyboard: false,
   }).bindPopup('You')

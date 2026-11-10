@@ -4,6 +4,10 @@ export type OpenState = {
   status: OpenStatus
   label: string
   raw: string | null
+  /** Closed now but opens again later today, as "HH:MM". */
+  opensToday?: string
+  /** Closed now and for the rest of today, with every rule understood. */
+  closedRestOfToday?: boolean
 }
 
 const DAY_INDEX: Record<string, number> = {
@@ -30,10 +34,14 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
 
   let ranges: [number, number][] | null = null
   let overnightRanges: [number, number][] = []
+  let parsedRules = 0
+  let fullyParsedRules = 0
 
   for (const rule of rules) {
     const parsed = parseRule(rule)
     if (!parsed) continue
+    parsedRules += 1
+    if (!parsed.partial) fullyParsedRules += 1
     if (parsed.days.has(day)) ranges = parsed.off ? [] : parsed.ranges
     if (parsed.days.has(previousDay)) {
       overnightRanges = parsed.off
@@ -42,7 +50,24 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
     }
   }
 
+  // A skipped or partly read rule (month-specific, holiday, "sunset") might add
+  // hours today, so only claim "closed for the rest of today" when every rule
+  // was understood in full.
+  const hasComment = /"[^"]*"/.test(raw ?? '')
+  const allUnderstood = fullyParsedRules === rules.length && !hasComment
+
   if (ranges == null && overnightRanges.length === 0) {
+    // Every rule was understood and none covers today: in OSM syntax that
+    // means the place is closed today.
+    if (parsedRules > 0 && parsedRules === rules.length) {
+      const next = nextOpenLabel(rules, now)
+      return {
+        status: 'closed',
+        label: next ? `Closed today · opens ${next}` : 'Closed today',
+        raw: text,
+        closedRestOfToday: allUnderstood,
+      }
+    }
     return { status: 'unknown', label: text, raw: text }
   }
   const activeRanges = [...(ranges ?? []), ...overnightRanges]
@@ -52,6 +77,7 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
       status: 'closed',
       label: next ? `Closed · opens ${next}` : `Closed · ${text}`,
       raw: text,
+      closedRestOfToday: allUnderstood,
     }
   }
 
@@ -64,16 +90,24 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
 
   const later = (ranges ?? [])
     .map(([start]) => start)
-    .filter((start) => start > mins)
+    .filter((start) => start > mins && start < 24 * 60)
     .sort((a, b) => a - b)[0]
   if (later != null) {
-    return { status: 'closed', label: `Closed · opens ${formatMins(later)}`, raw: text }
+    const opensAt = formatMins(later)
+    return {
+      status: 'closed',
+      label: `Closed · opens ${opensAt}`,
+      raw: text,
+      // Only promise a time when the hours were read in full.
+      ...(allUnderstood ? { opensToday: opensAt } : {}),
+    }
   }
   const next = nextOpenLabel(rules, now)
   return {
     status: 'closed',
     label: next ? `Closed · opens ${next}` : `Closed · ${text}`,
     raw: text,
+    closedRestOfToday: allUnderstood,
   }
 }
 
@@ -81,11 +115,21 @@ function stripComments(s: string): string {
   return s.replace(/"[^"]*"/g, ' ').replace(/\s+/g, ' ')
 }
 
-function parseRule(rule: string): { days: Set<number>; off: boolean; ranges: [number, number][] } | null {
+type ParsedRule = {
+  days: Set<number>
+  off: boolean
+  ranges: [number, number][]
+  /** Part of the rule was ignored (holiday selector, unreadable time range). */
+  partial: boolean
+}
+
+function parseRule(rule: string): ParsedRule | null {
   let text = rule.trim()
   if (!text || /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|week|year|\d{4})/i.test(text)) {
     return null
   }
+  // Holidays aren't evaluated, so a PH/SH rule is applied as if it were plain.
+  let partial = /\b(PH|SH)\b/i.test(text)
   text = text
     .replace(/\b(PH|SH)\b/gi, '')
     .replace(/,\s*,/g, ',')
@@ -108,17 +152,20 @@ function parseRule(rule: string): { days: Set<number>; off: boolean; ranges: [nu
     rest = text
   }
 
-  if (/^(off|closed)$/i.test(rest)) return { days, off: true, ranges: [] }
+  if (/^(off|closed)$/i.test(rest)) return { days, off: true, ranges: [], partial }
 
   const ranges: [number, number][] = []
   const chunks = rest.split(',').map((c) => c.trim()).filter(Boolean)
   for (const chunk of chunks) {
     const plus = chunk.match(/^(\d{1,2}):(\d{2})\+$/)
     if (plus) {
+      // Open-ended: the closing time is unknown, midnight is only a guess.
+      partial = true
       ranges.push([Number(plus[1]) * 60 + Number(plus[2]), 24 * 60])
       continue
     }
     const span = chunk.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/)
+    if (!span || span[0].length !== chunk.length) partial = true
     if (!span) continue
     let start = Number(span[1]) * 60 + Number(span[2])
     let end = Number(span[3]) * 60 + Number(span[4])
@@ -126,7 +173,7 @@ function parseRule(rule: string): { days: Set<number>; off: boolean; ranges: [nu
     ranges.push([start, end])
   }
   if (ranges.length === 0) return null
-  return { days, off: false, ranges }
+  return { days, off: false, ranges, partial }
 }
 
 function parseDays(spec: string): Set<number> {

@@ -50,7 +50,7 @@ export function formatReach(
   const back = isBehind(stop, fromKm)
   const along = Math.abs(stop.alongKm - fromKm)
   const total = reachKm(stop, fromKm)
-  const main = back ? `${formatKm(total)} BACK` : formatKm(total)
+  const main = back ? `${formatKm(total)} behind` : formatKm(total)
   const detail = back ? `${formatKm(along)} back along route` : `${formatKm(along)} ahead along route`
   const arrowDeg = directionToStopDeg(stop, {
     track: opts?.track,

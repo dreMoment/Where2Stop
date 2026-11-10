@@ -1,38 +1,53 @@
 import type { Stop, StopType, TrackPoint } from '../types'
-import { directionToStopDeg, formatKm, type LocatedPoint } from '../geo'
+import { type LocatedPoint } from '../geo'
+import { detourText, formatDist, formatShort, sideLabel, stopFacts } from '../stopText'
 import { openingState } from '../hours'
-import { formatReach, visibleStops } from '../reach'
+import { formatReach, isBehind, reachKm, visibleStops } from '../reach'
+
+/** Show the live direction arrow only for stops this close (km of riding). */
+const NEAR_ARROW_KM = 1.5
 
 export function StopList({
   stops,
   filter,
   fromKm,
+  section = 'all',
   now,
   track,
   user,
+  emptyText,
   onStopClick,
 }: {
   stops: Stop[]
   filter: 'all' | StopType
   fromKm?: number
+  /** Ride mode: only stops ahead, or only recently passed ones. */
+  section?: 'all' | 'ahead' | 'behind'
   now?: Date
   track?: LocatedPoint[]
   user?: TrackPoint | null
+  emptyText?: string
   onStopClick?: (stop: Stop) => void
 }) {
-  const list = visibleStops(stops, filter, fromKm)
+  const all = visibleStops(stops, filter, fromKm)
+  const list =
+    fromKm == null || section === 'all'
+      ? all
+      : all.filter((stop) => isBehind(stop, fromKm) === (section === 'behind'))
   const clock = now ?? new Date()
 
   if (list.length === 0) {
+    if (emptyText === '') return null
     return (
-      <p className="text-lg font-semibold py-4">
-        {fromKm != null ? 'No more stops ahead on this variant.' : 'No stops saved yet.'}
+      <p className="m-0 border-4 border-dashed border-black p-3 text-lg font-semibold">
+        {emptyText ??
+          (fromKm != null ? 'No more stops ahead on this variant.' : 'No stops saved yet.')}
       </p>
     )
   }
 
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="m-0 flex list-none flex-col gap-3 p-0">
       {list.map((stop) => (
         <li key={stop.osmId}>
           <StopCard
@@ -49,11 +64,26 @@ export function StopList({
   )
 }
 
+export function StopTypeTag({ type, label }: { type: StopType; label?: string }) {
+  return (
+    <span
+      className={`inline-block px-2 py-0.5 text-sm font-black tracking-wide text-white ${
+        type === 'water' ? 'bg-[#1d4ed8]' : 'bg-[#15803d]'
+      }`}
+    >
+      {label ?? (type === 'water' ? 'WATER' : 'GROCERY')}
+    </span>
+  )
+}
+
 export function StopCard({
   stop,
   fromKm,
   now,
   huge = false,
+  tagLabel,
+  badge,
+  distanceLabel = 'to reach',
   track,
   user,
   onClick,
@@ -62,6 +92,12 @@ export function StopCard({
   fromKm?: number
   now?: Date
   huge?: boolean
+  /** Replaces the WATER/GROCERY tag text, e.g. "NEXT WATER". */
+  tagLabel?: string
+  /** Small black badge next to the tag, e.g. "COMES FIRST". */
+  badge?: string
+  /** Says what the big number is measured from. */
+  distanceLabel?: string
   track?: LocatedPoint[]
   user?: TrackPoint | null
   onClick?: (stop: Stop) => void
@@ -69,21 +105,49 @@ export function StopCard({
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const closed = hours?.status === 'closed'
   const reach = fromKm != null ? formatReach(stop, fromKm, { track, user }) : null
+  // A live bearing only means something with GPS and when the stop is close.
   const arrowDeg =
-    reach?.arrowDeg ??
-    directionToStopDeg(stop, { track, user, fromKm })
+    reach && user && fromKm != null && reachKm(stop, fromKm) <= NEAR_ARROW_KM ? reach.arrowDeg : null
+  const side = sideLabel(arrowDeg)
+  // Thick left edge in the type colour makes long lists quick to scan.
   const palette = closed
-    ? 'bg-gray-300 text-gray-600 border-gray-500'
+    ? 'bg-neutral-200 border-black border-l-[12px] border-l-neutral-500'
     : stop.type === 'water'
-      ? 'bg-[#dbeafe] text-black border-black'
-      : 'bg-[#dcfce7] text-black border-black'
-  const arrowSize = huge ? 88 : 56
+      ? 'bg-[#dbeafe] border-black border-l-[12px] border-l-[#1d4ed8]'
+      : 'bg-[#dcfce7] border-black border-l-[12px] border-l-[#15803d]'
+  const unknownHours = hours?.status === 'unknown'
+
+  const totalKm = fromKm != null ? reachKm(stop, fromKm) : 0
+  const onRouteKm = fromKm != null ? Math.abs(stop.alongKm - fromKm) : 0
+  const mainText = reach ? `${formatDist(totalKm)}${reach.back ? ' behind' : ''}` : null
+  // Only repeat the on-route distance when it differs enough to matter.
+  const routeLine = reach
+    ? `${totalKm - onRouteKm >= 0.5 ? `${formatShort(onRouteKm)} on route · ` : ''}${detourText(stop, track)}`
+    : stopFacts(stop, track)
+  const hoursText = hours
+    ? hours.status === 'unknown'
+      ? 'Opening status unknown'
+      : hours.label
+    : null
+  const spoken = [
+    `${stop.name}, ${stop.type}${closed ? ', closed' : ''}`,
+    reach ? `${mainText} ${reach.back ? '' : distanceLabel}`.trim() : null,
+    routeLine,
+    side ? `Direction: ${side.toLowerCase()}` : null,
+    hoursText,
+    'Open map',
+  ]
+    .filter(Boolean)
+    .join('. ')
 
   return (
     <div
-      className={`border-4 px-3 py-3 ${palette}${onClick ? ' cursor-pointer active:opacity-80' : ''}`}
+      className={`border-4 px-3 py-3 text-black ${palette}${badge ? ' shadow-[6px_6px_0_0_#000]' : ''}${
+        onClick ? ' cursor-pointer active:brightness-95' : ''
+      }`}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? spoken : undefined}
       onClick={onClick ? () => onClick(stop) : undefined}
       onKeyDown={
         onClick
@@ -98,31 +162,58 @@ export function StopCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <StopTypeTag type={stop.type} label={tagLabel} />
+            {badge && (
+              <span className="inline-block border-2 border-black bg-[#fde047] px-1.5 py-0 text-sm font-black text-black">
+                {badge}
+              </span>
+            )}
+            {closed && (
+              <span className="inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
+                CLOSED
+              </span>
+            )}
+            {unknownHours && (
+              <span className="inline-block border-2 border-[#92400e] bg-[#fef3c7] px-1.5 py-0 text-sm font-black text-[#78350f]">
+                HOURS UNKNOWN
+              </span>
+            )}
+          </div>
           {reach && (
-            <div className={huge ? 'text-5xl font-black leading-none' : 'text-3xl font-black leading-none'}>
-              {reach.main}
+            <div className="mt-2 font-black">
+              <div className={`leading-none tabular-nums ${huge ? 'text-5xl' : 'text-4xl'}`}>{mainText}</div>
+              {!reach.back && (
+                <div className="mt-1 text-sm uppercase tracking-wide text-neutral-800">{distanceLabel}</div>
+              )}
             </div>
           )}
-          <div className={`${huge ? 'text-2xl' : 'text-2xl'} font-black leading-tight ${reach ? 'mt-2' : ''}`}>
-            {stop.name}
+          <div className="mt-1.5 flex items-start justify-between gap-2">
+            <span className="text-xl font-black leading-tight">{stop.name}</span>
+            {onClick && arrowDeg == null && (
+              <span className="shrink-0 text-2xl font-black leading-none" aria-hidden>
+                →
+              </span>
+            )}
           </div>
-          <div className="text-lg font-bold mt-1">
-            {stop.type === 'water' ? 'WATER' : 'GROCERY'}
-            {reach ? ` · ${reach.detail}` : ` · ${formatKm(stop.alongKm)} along route`}
-            {closed ? ' · CLOSED' : ''}
-          </div>
+          <div className="mt-0.5 text-base font-bold text-neutral-800">{routeLine}</div>
         </div>
-        {arrowDeg != null && (
-          <DirectionArrow deg={arrowDeg} size={arrowSize} />
+        {reach && arrowDeg != null && (
+          <div className="flex shrink-0 flex-col items-center gap-1">
+            <DirectionArrow deg={arrowDeg} size={huge ? 72 : 52} />
+            {side && <span className="text-sm font-black">{side}</span>}
+          </div>
         )}
       </div>
       {hours && (
-        <>
-          <div className="text-lg font-black mt-1">{hours.label}</div>
-          {hours.raw && hours.status !== 'unknown' && (
-            <div className="text-base font-semibold break-words">{hours.raw}</div>
+        <div className="mt-2 border-t-2 border-black/20 pt-2">
+          <div className={`text-lg font-black ${hours.status === 'unknown' ? 'text-neutral-800' : ''}`}>
+            {hoursText}
+          </div>
+          {hours.raw && hours.status === 'unknown' && !huge && (
+            <div className="break-words text-sm font-semibold text-neutral-700">{hours.raw}</div>
           )}
-        </>
+        </div>
       )}
     </div>
   )
@@ -134,8 +225,8 @@ function DirectionArrow({ deg, size }: { deg: number; size: number }) {
     <div
       className="shrink-0 text-black"
       style={{ width: size, height: size }}
-      aria-label={`Direction ${Math.round(deg)} degrees from route ahead`}
-      title="Up = ahead on route"
+      role="img"
+      aria-label={`Direction: ${sideLabel(deg)?.toLowerCase() ?? 'unknown'} relative to the route ahead`}
     >
       <svg
         viewBox="0 0 100 100"

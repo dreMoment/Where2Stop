@@ -1,40 +1,114 @@
 @import "tailwindcss";
 
-html,
-body,
-#root {
-  margin: 0;
-  min-height: 100%;
-  background: #fff;
-  color: #111;
+/*
+ * Global resets live in the base layer so Tailwind utilities (text-xl,
+ * font-black, h-64, …) always win over them.
+ */
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    min-height: 100%;
+    color: #111;
+  }
+
+  html {
+    background: #e7e5e4;
+  }
+
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  label,
+  input,
+  select {
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 4px solid #000;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px #fde047;
+  }
+
+  /* Headings and dialogs receive focus from code (screen changes), not from
+     the user, so they never show the ring. */
+  [tabindex='-1']:focus,
+  [tabindex='-1']:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
-body {
-  font-family: system-ui, sans-serif;
-}
-
-button,
-label,
-input,
-select {
-  font: inherit;
-  -webkit-tap-highlight-color: transparent;
-}
-
+/* Leaflet ships unlayered CSS, so these overrides stay unlayered too. */
 .leaflet-container {
   font: inherit;
-  width: 100%;
-  height: 100%;
   background: #ddd;
 }
 
+html body .leaflet-bar,
+html body .leaflet-touch .leaflet-bar {
+  border: 3px solid #000;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html body .leaflet-bar a,
+html body .leaflet-touch .leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 42px;
+  font-size: 28px;
+  font-weight: 900;
+  color: #000;
+  border-radius: 0;
+  border-bottom: 3px solid #000;
+}
+
+html body .leaflet-bar a:last-child,
+html body .leaflet-touch .leaflet-bar a:last-child {
+  border-bottom: none;
+}
+
+html body .leaflet-bar a.leaflet-disabled {
+  color: #a3a3a3;
+}
+
+html body .leaflet-popup-content-wrapper {
+  border: 3px solid #000;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html body .leaflet-popup-content {
+  margin: 10px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+html body .leaflet-popup-tip {
+  border: 3px solid #000;
+  box-shadow: none;
+}
+
+html body .leaflet-control-attribution {
+  font-size: 11px;
+}
+
+/* Only the background breathes; text, borders and buttons stay at full contrast. */
 @keyframes off-route-pulse {
   0%,
   100% {
-    opacity: 1;
+    background-color: #9f1239;
   }
   50% {
-    opacity: 0.82;
+    background-color: #c8102e;
   }
 }
 
@@ -42,8 +116,171 @@ select {
   animation: off-route-pulse 1.2s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .off-route-banner {
+    animation: none;
+  }
+}
+
 .you-pulse,
 .route-dir-arrow {
   background: transparent !important;
   border: none !important;
+}
+
+/* Map stop pins: shape and letter, not only colour, tell water from grocery. */
+.stop-pin-hit,
+.route-end-hit {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  background: transparent !important;
+  border: none !important;
+}
+
+.stop-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 3px solid #000;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.stop-pin--water {
+  border-radius: 9999px;
+  background: #1d4ed8;
+}
+
+.stop-pin--grocery {
+  background: #15803d;
+}
+
+.stop-pin--closed {
+  background: #d4d4d4;
+  color: #000;
+  border-radius: 0;
+  font-size: 15px;
+}
+
+.stop-pin--sm {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+  font-size: 10px;
+}
+
+.route-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #000;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.route-end--start {
+  background: #fff;
+  color: #000;
+}
+
+.route-end--finish {
+  background: #000;
+  color: #fff;
+}
+
+.route-end--sm {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+  font-size: 10px;
+}
+
+html body .leaflet-bar a.map-locate {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.stop-pin--lg {
+  width: 36px;
+  height: 36px;
+  border-width: 4px;
+  font-size: 17px;
+}
+
+/* Keep content clear of notches and rounded corners (viewport-fit=cover). */
+.safe-x {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Zoomed-out maps: pins shrink to dots so the route shape stays readable. */
+.map-overview .stop-pin-hit .stop-pin {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  font-size: 0;
+}
+
+.stop-pin--passed {
+  opacity: 0.35;
+}
+
+/* Grocery with unknown opening hours: dashed outline. */
+.stop-pin--unknown {
+  border-style: dashed;
+}
+
+/* Overview dots and the legend show shape and colour only. */
+.stop-pin--legend {
+  font-size: 0;
+}
+
+.stop-pin--legend.stop-pin--closed {
+  font-size: 10px;
+}
+
+/* Distance chip next to the next-stop pins on the ride map. */
+.stop-chip {
+  position: absolute;
+  left: 36px;
+  top: 11px;
+  padding: 1px 6px;
+  border: 2px solid #000;
+  border-left-width: 8px;
+  background: #fff;
+  color: #000;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.map-overview .stop-pin-hit .stop-pin--closed {
+  font-size: 9px;
+}
+
+.stop-chip--water {
+  border-left-color: #1d4ed8;
+}
+
+.stop-chip--grocery {
+  border-left-color: #15803d;
 }

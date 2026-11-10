@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { haversineM, nearestOnTrack, withAlong } from '../geo'
 import { openingState } from '../hours'
 import { youPulseMarker } from '../leafletYou'
-import { escapeHtml, osmTileLayer } from '../map'
+import { osmTileLayer } from '../map'
+import { StopTypeTag } from './StopList'
+import { addRouteDirectionArrows } from '../leafletRoute'
+import { stopIcon } from '../leafletStops'
+import { detourText } from '../stopText'
+import { Facts } from './BigButton'
+import { useFocusTrap } from '../hooks/useFocusTrap'
+import { useBackToClose } from '../hooks/useBackToClose'
 import type { Stop, TrackPoint } from '../types'
 
 type Props = {
@@ -13,6 +21,10 @@ type Props = {
   user?: { lat: number; lon: number } | null
   now?: Date
   onClose: () => void
+  /** Ask for the device location. Off on planning screens. */
+  locate?: boolean
+  /** Other stops on the route, drawn small and faded for context. */
+  others?: Stop[]
 }
 
 const FAR_M = 50_000
@@ -33,8 +45,18 @@ function scheduleMapRefresh(map: L.Map) {
   window.setTimeout(() => refreshMap(map), 300)
 }
 
-export function StopMapModal({ stop, points, user: userProp, now, onClose }: Props) {
+export function StopMapModal({
+  stop,
+  points,
+  user: userProp,
+  locate = true,
+  others = [],
+  now,
+  onClose,
+}: Props) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useFocusTrap(dialogRef)
   const headerRef = useRef<HTMLDivElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -48,34 +70,37 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     stop: Stop
     points: TrackPoint[]
     user: { lat: number; lon: number } | null
-  }>({ stop, points, user: userProp ?? null })
+    others: Stop[]
+  }>({ stop, points, user: userProp ?? null, others })
 
+  const closeViaHistory = useBackToClose(onClose)
   const requestClose = useCallback(() => {
     if (performance.now() - openedAtRef.current < OPEN_GRACE_MS) return
-    onCloseRef.current()
-  }, [])
+    closeViaHistory()
+  }, [closeViaHistory])
 
   const [headerPx, setHeaderPx] = useState(0)
   const [gpsUser, setGpsUser] = useState<{ lat: number; lon: number } | null>(null)
   const [locating, setLocating] = useState(
-    () => userProp == null && typeof navigator !== 'undefined' && !!navigator.geolocation,
+    () => locate && userProp == null && typeof navigator !== 'undefined' && !!navigator.geolocation,
   )
   const [locError, setLocError] = useState<string | null>(() =>
-    userProp || (typeof navigator !== 'undefined' && navigator.geolocation)
+    !locate || userProp || (typeof navigator !== 'undefined' && navigator.geolocation)
       ? null
-      : 'No GPS on this device.',
+      : 'This device has no GPS, so only the stop is shown.',
   )
+  const track = useMemo(() => withAlong(points), [points])
 
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const user = userProp ?? gpsUser
 
   const statusLine =
     locating
-      ? 'Getting your location…'
+      ? 'Finding your location…'
       : locError && !user
         ? locError
-        : !user
-          ? 'Enable GPS to see your location on the route.'
+        : !user && locate
+          ? 'Turn on GPS to see yourself on the map.'
           : null
 
   const drawMap = useCallback(() => {
@@ -83,8 +108,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     const overlay = overlayRef.current
     if (!map || !overlay) return
 
-    const { stop: s, points: pts, user: u } = contextRef.current
-    const color = s.type === 'water' ? '#1d4ed8' : '#15803d'
+    const { stop: s, points: pts, user: u, others: rest } = contextRef.current
 
     overlay.clearLayers()
 
@@ -95,18 +119,23 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       ).addTo(overlay)
     }
 
-    const marker = L.circleMarker([s.lat, s.lon], {
-      radius: 16,
-      color: '#111',
-      weight: 4,
-      fillColor: color,
-      fillOpacity: 1,
-    })
-      .bindPopup(
-        `<b>${escapeHtml(s.name)}</b><br/>${s.type === 'water' ? 'WATER' : 'GROCERY'}`,
-        { autoClose: false, closeOnClick: false },
-      )
-      .addTo(overlay)
+    addRouteDirectionArrows(overlay, pts, [s, ...rest])
+    for (const other of rest) {
+      if (other.osmId === s.osmId) continue
+      L.marker([other.lat, other.lon], {
+        icon: stopIcon(other, { passed: true }),
+        interactive: false,
+        keyboard: false,
+      }).addTo(overlay)
+    }
+    const closedNow =
+      s.type === 'grocery' && openingState(s.openingHours, new Date()).status === 'closed'
+    L.marker([s.lat, s.lon], {
+      icon: stopIcon(s, { closed: closedNow, big: true }),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 500,
+    }).addTo(overlay)
 
     if (u) {
       if (youRef.current) {
@@ -119,22 +148,40 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       youRef.current = null
     }
 
-    if (fittedStopIdRef.current !== s.osmId) {
+    // Fit once per stop, and once more when the first GPS position arrives.
+    const fitKey = `${s.osmId}:${u ? 'with-rider' : 'stop-only'}`
+    if (fittedStopIdRef.current !== fitKey) {
       fitContext(map, pts, s, u)
-      fittedStopIdRef.current = s.osmId
+      fittedStopIdRef.current = fitKey
     }
     scheduleMapRefresh(map)
-    window.setTimeout(() => marker.openPopup(), 0)
   }, [])
 
   useLayoutEffect(() => {
     onCloseRef.current = onClose
-    contextRef.current = { stop, points, user }
-  }, [onClose, points, stop, user])
+    contextRef.current = { stop, points, user, others }
+  }, [onClose, points, stop, user, others])
 
   useLayoutEffect(() => {
     openedAtRef.current = performance.now()
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     dialogRef.current?.focus({ preventScroll: true })
+    // Make the screen behind the modal unreachable and stop it scrolling.
+    const root = document.getElementById('root')
+    const body = document.body
+    const prevOverflow = body.style.overflow
+    if (root) root.inert = true
+    // Opened over the ride map sheet: that sheet must not take focus either.
+    const sheet = document.querySelector<HTMLElement>('[data-map-sheet]')
+    if (sheet) sheet.inert = true
+    body.style.overflow = 'hidden'
+    return () => {
+      if (sheet) sheet.inert = false
+      // A full-screen ride map underneath keeps the page inert.
+      if (root && !document.querySelector('[data-map-sheet]')) root.inert = false
+      if (!document.querySelector('[data-map-sheet]')) body.style.overflow = prevOverflow
+      previous?.focus({ preventScroll: true })
+    }
   }, [])
 
   useLayoutEffect(() => {
@@ -154,7 +201,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
   }, [statusLine, stop.name, hours?.label])
 
   useEffect(() => {
-    if (userProp) return
+    if (userProp || !locate) return
     if (!navigator.geolocation) return
     let cancelled = false
     const id = navigator.geolocation.watchPosition(
@@ -166,7 +213,11 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       },
       (err) => {
         if (cancelled) return
-        setLocError(err.message || 'Could not get your location.')
+        setLocError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location is blocked, so only the stop is shown.'
+            : 'No GPS fix yet, so only the stop is shown.',
+        )
         setLocating(false)
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
@@ -175,7 +226,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       cancelled = true
       navigator.geolocation.clearWatch(id)
     }
-  }, [userProp])
+  }, [userProp, locate])
 
   useEffect(() => {
     const el = wrapRef.current
@@ -184,7 +235,6 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     let cancelled = false
     let resizeObserver: ResizeObserver | null = null
     let map: L.Map | null = null
-    let onMapClick: (() => void) | null = null
 
     const init = () => {
       if (cancelled || mapRef.current) return
@@ -207,10 +257,6 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
       overlayRef.current = L.layerGroup().addTo(map)
       mapRef.current = map
 
-      onMapClick = () => {
-        requestClose()
-      }
-      map.on('click', onMapClick)
 
       resizeObserver = new ResizeObserver(() => {
         if (mapRef.current) scheduleMapRefresh(mapRef.current)
@@ -227,10 +273,7 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     return () => {
       cancelled = true
       resizeObserver?.disconnect()
-      if (map && onMapClick) {
-        map.off('click', onMapClick)
-        map.remove()
-      }
+      map?.remove()
       mapRef.current = null
       overlayRef.current = null
       youRef.current = null
@@ -250,49 +293,76 @@ export function StopMapModal({ stop, points, user: userProp, now, onClose }: Pro
     return () => window.removeEventListener('keydown', onKey)
   }, [requestClose])
 
-  return (
+  return createPortal(
     <div
       ref={dialogRef}
-      className="fixed inset-0 z-[2000] bg-white cursor-pointer"
+      className="fixed inset-0 z-[2000] bg-white outline-none"
+      data-stop-map
       role="dialog"
       tabIndex={-1}
       aria-modal="true"
-      aria-label={`Map of ${stop.name}. Tap anywhere to close.`}
-      onClick={requestClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          requestClose()
-        }
-      }}
+      aria-labelledby="stop-map-title"
     >
       <div
         ref={headerRef}
-        className="absolute top-0 left-0 right-0 flex flex-col gap-2 p-3 border-b-4 border-black pointer-events-none bg-white"
+        className="safe-x safe-top absolute top-0 left-0 right-0 flex flex-col gap-1 border-b-4 border-black bg-white pb-3"
       >
-        <p className="text-lg font-black m-0">TAP ANYWHERE TO CLOSE</p>
-        <h2 className="text-2xl font-black m-0 leading-tight">{stop.name}</h2>
-        <p className="text-lg font-bold m-0">
-          {stop.type === 'water' ? 'WATER' : 'GROCERY'}
-          {hours ? ` · ${hours.label}` : ''}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <StopTypeTag type={stop.type} />
+            {hours && (
+              <span className="text-base font-black">
+                {hours.status === 'unknown' ? 'Hours unknown' : hours.label}
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lon}&travelmode=bicycling`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-12 items-center border-4 border-black bg-white px-2 text-sm font-black text-black no-underline active:translate-y-px"
+            >
+              DIRECTIONS ↗
+            </a>
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={requestClose}
+              className="min-h-12 cursor-pointer border-4 border-black bg-black px-3 text-base font-black text-white active:translate-y-px"
+            >
+              CLOSE
+            </button>
+          </div>
+        </div>
+        <h2 id="stop-map-title" className="m-0 text-2xl font-black leading-tight">
+          {stop.name}
+        </h2>
+        <p className="m-0 text-base font-bold">
+          <Facts
+            items={[
+              `km ${stop.alongKm.toFixed(1)}`,
+              detourText(stop, track).replace(/, (left|right) side$/, ''),
+              detourText(stop, track).match(/(left|right) side$/)?.[0],
+            ]}
+          />
         </p>
-        <p
-          className={`text-lg font-semibold m-0 min-h-[1.75rem] ${
-            locError && !user ? 'font-bold text-red-800' : ''
-          }`}
-          aria-live="polite"
-        >
-          {statusLine ?? '\u00a0'}
-        </p>
+        {hours?.raw && (
+          <p className="m-0 break-words text-sm font-semibold text-neutral-700">Hours: {hours.raw}</p>
+        )}
+        {statusLine && (
+          <p className="m-0 text-sm font-semibold text-neutral-700" aria-live="polite">
+            {statusLine}
+          </p>
+        )}
       </div>
       <div
         ref={wrapRef}
         className="absolute left-0 right-0 bottom-0 bg-[#ddd]"
-        style={{ top: headerPx > 0 ? headerPx : '11rem' }}
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
+        style={{ top: headerPx > 0 ? headerPx : '9rem' }}
       />
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -309,8 +379,9 @@ function fitContext(
   if (points.length > 0) {
     const track = withAlong(points)
     const stopSnap = nearestOnTrack(track, stop.lat, stop.lon)
-    let fromKm = stopSnap.alongKm - 1.5
-    let toKm = stopSnap.alongKm + 1.5
+    // Enough route either side to see where on the stage the stop is.
+    let fromKm = stopSnap.alongKm - 3
+    let toKm = stopSnap.alongKm + 3
     if (includeUser && user) {
       const userSnap = nearestOnTrack(track, user.lat, user.lon)
       fromKm = Math.min(userSnap.alongKm, stop.alongKm, stopSnap.alongKm) - 0.5
