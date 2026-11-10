@@ -4,6 +4,8 @@ export type OpenState = {
   status: OpenStatus
   label: string
   raw: string | null
+  /** Closed now but opens again later today, as "HH:MM". */
+  opensToday?: string
 }
 
 const DAY_INDEX: Record<string, number> = {
@@ -79,7 +81,8 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
     .filter((start) => start > mins)
     .sort((a, b) => a - b)[0]
   if (later != null) {
-    return { status: 'closed', label: `Closed · opens ${formatMins(later)}`, raw: text }
+    const opensToday = formatMins(later)
+    return { status: 'closed', label: `Closed · opens ${opensToday}`, raw: text, opensToday }
   }
   const next = nextOpenLabel(rules, now)
   return {

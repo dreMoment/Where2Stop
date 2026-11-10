@@ -224,10 +224,19 @@ export function RideScreen({
   const nextOpenGrocery = groceryWindow.find((stop) => !isClosed(stop))
   const groceryHero = nextOpenGrocery ?? nextGroceries[0]
   const heroIds = new Set([nextWaters[0]?.osmId, groceryHero?.osmId].filter(Boolean))
-  // Strictly the next stops in route order (both types), so nothing is skipped;
-  // closed shops stay in the list with a CLOSED badge.
+  /** Opening time later today for a shop that is closed now, else undefined. */
+  const opensToday = (stop: Stop) =>
+    stop.type === 'grocery' ? openingState(stop.openingHours, now).opensToday : undefined
+  // The next stops in route order (both types). Shops closed for the rest of
+  // today are left out (they stay in "All stops ahead"); shops that open later
+  // today stay, marked with their opening time.
   const later = visibleStops(variant.stops, 'all', fromKm)
-    .filter((stop) => !isBehind(stop, fromKm) && !heroIds.has(stop.osmId))
+    .filter(
+      (stop) =>
+        !isBehind(stop, fromKm) &&
+        !heroIds.has(stop.osmId) &&
+        (!isClosed(stop) || opensToday(stop) != null),
+    )
     .slice(0, 4)
   const waterHero = nextWaters[0]
   const groceryHeroUnknown =
@@ -483,8 +492,8 @@ export function RideScreen({
                     {stop.name}
                   </span>
                   {isClosed(stop) && (
-                    <span className="shrink-0 bg-black px-1.5 py-0.5 text-xs font-black text-white">
-                      CLOSED
+                    <span className="shrink-0 whitespace-nowrap bg-black px-1.5 py-0.5 text-xs font-black text-white">
+                      OPENS {opensToday(stop)}
                     </span>
                   )}
                   <span aria-hidden className="text-lg font-black">

@@ -30,6 +30,16 @@ describe('opening hours', () => {
     })
   })
 
+  it('gives the opening time only when the shop opens again later today', () => {
+    const saturdayMorning = new Date(2026, 10, 7, 10, 30)
+    expect(openingState('Sa 12:00-18:00', saturdayMorning)).toMatchObject({
+      status: 'closed',
+      opensToday: '12:00',
+    })
+    expect(openingState('Mo-Fr 08:00-18:00', saturdayMorning).opensToday).toBeUndefined()
+    expect(openingState('Sa 07:00-10:00', saturdayMorning).opensToday).toBeUndefined()
+  })
+
   it('returns unknown for unsupported complex rules', () => {
     expect(openingState('sunrise-sunset').status).toBe('unknown')
   })
