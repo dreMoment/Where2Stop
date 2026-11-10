@@ -40,6 +40,24 @@ describe('opening hours', () => {
     expect(openingState('Sa 07:00-10:00', saturdayMorning).opensToday).toBeUndefined()
   })
 
+  it('marks a shop closed for the rest of today only when every rule is understood', () => {
+    const saturdayMorning = new Date(2026, 10, 7, 10, 30)
+    expect(openingState('Sa 07:00-10:00', saturdayMorning).closedRestOfToday).toBe(true)
+    expect(openingState('Mo-Fr 08:00-18:00', saturdayMorning).closedRestOfToday).toBe(true)
+    expect(openingState('Sa 12:00-18:00', saturdayMorning).closedRestOfToday).toBeUndefined()
+    // The month rule is skipped, so the shop may still open later today.
+    expect(
+      openingState('Sa 07:00-10:00; Nov Sa 12:00-18:00', saturdayMorning).closedRestOfToday,
+    ).toBe(false)
+  })
+
+  it('does not count an opening at midnight as later today', () => {
+    const saturdayNight = new Date(2026, 10, 7, 23, 0)
+    const state = openingState('Sa 24:00-26:00', saturdayNight)
+    expect(state.status).toBe('closed')
+    expect(state.opensToday).toBeUndefined()
+  })
+
   it('returns unknown for unsupported complex rules', () => {
     expect(openingState('sunrise-sunset').status).toBe('unknown')
   })

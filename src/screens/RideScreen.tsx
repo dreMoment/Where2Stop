@@ -227,15 +227,14 @@ export function RideScreen({
   /** Opening time later today for a shop that is closed now, else undefined. */
   const opensToday = (stop: Stop) =>
     stop.type === 'grocery' ? openingState(stop.openingHours, now).opensToday : undefined
-  // The next stops in route order (both types). Shops closed for the rest of
-  // today are left out (they stay in "All stops ahead"); shops that open later
-  // today stay, marked with their opening time.
+  const closedRestOfToday = (stop: Stop) =>
+    stop.type === 'grocery' && openingState(stop.openingHours, now).closedRestOfToday === true
+  // The next stops in route order (both types). Shops surely closed for the
+  // rest of today are left out (they stay in "All stops ahead"); shops that
+  // open later today stay, marked with their opening time.
   const later = visibleStops(variant.stops, 'all', fromKm)
     .filter(
-      (stop) =>
-        !isBehind(stop, fromKm) &&
-        !heroIds.has(stop.osmId) &&
-        (!isClosed(stop) || opensToday(stop) != null),
+      (stop) => !isBehind(stop, fromKm) && !heroIds.has(stop.osmId) && !closedRestOfToday(stop),
     )
     .slice(0, 4)
   const waterHero = nextWaters[0]
@@ -493,7 +492,7 @@ export function RideScreen({
                   </span>
                   {isClosed(stop) && (
                     <span className="shrink-0 whitespace-nowrap bg-black px-1.5 py-0.5 text-xs font-black text-white">
-                      OPENS {opensToday(stop)}
+                      {opensToday(stop) != null ? `OPENS ${opensToday(stop)}` : 'CLOSED'}
                     </span>
                   )}
                   <span aria-hidden className="text-lg font-black">

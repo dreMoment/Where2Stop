@@ -6,6 +6,8 @@ export type OpenState = {
   raw: string | null
   /** Closed now but opens again later today, as "HH:MM". */
   opensToday?: string
+  /** Closed now and for the rest of today, with every rule understood. */
+  closedRestOfToday?: boolean
 }
 
 const DAY_INDEX: Record<string, number> = {
@@ -55,10 +57,14 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
         status: 'closed',
         label: next ? `Closed today · opens ${next}` : 'Closed today',
         raw: text,
+        closedRestOfToday: true,
       }
     }
     return { status: 'unknown', label: text, raw: text }
   }
+  // A skipped rule (e.g. a month-specific one) might add hours today, so only
+  // claim "closed for the rest of today" when every rule was understood.
+  const allUnderstood = parsedRules === rules.length
   const activeRanges = [...(ranges ?? []), ...overnightRanges]
   if (activeRanges.length === 0) {
     const next = nextOpenLabel(rules, now)
@@ -66,6 +72,7 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
       status: 'closed',
       label: next ? `Closed · opens ${next}` : `Closed · ${text}`,
       raw: text,
+      closedRestOfToday: allUnderstood,
     }
   }
 
@@ -78,7 +85,7 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
 
   const later = (ranges ?? [])
     .map(([start]) => start)
-    .filter((start) => start > mins)
+    .filter((start) => start > mins && start < 24 * 60)
     .sort((a, b) => a - b)[0]
   if (later != null) {
     const opensToday = formatMins(later)
@@ -89,6 +96,7 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
     status: 'closed',
     label: next ? `Closed · opens ${next}` : `Closed · ${text}`,
     raw: text,
+    closedRestOfToday: allUnderstood,
   }
 }
 
