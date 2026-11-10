@@ -53,7 +53,8 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
   // A skipped or partly read rule (month-specific, holiday, "sunset") might add
   // hours today, so only claim "closed for the rest of today" when every rule
   // was understood in full.
-  const allUnderstood = fullyParsedRules === rules.length
+  const hasComment = /"[^"]*"/.test(raw ?? '')
+  const allUnderstood = fullyParsedRules === rules.length && !hasComment
 
   if (ranges == null && overnightRanges.length === 0) {
     // Every rule was understood and none covers today: in OSM syntax that
@@ -92,8 +93,14 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
     .filter((start) => start > mins && start < 24 * 60)
     .sort((a, b) => a - b)[0]
   if (later != null) {
-    const opensToday = formatMins(later)
-    return { status: 'closed', label: `Closed · opens ${opensToday}`, raw: text, opensToday }
+    const opensAt = formatMins(later)
+    return {
+      status: 'closed',
+      label: `Closed · opens ${opensAt}`,
+      raw: text,
+      // Only promise a time when the hours were read in full.
+      ...(allUnderstood ? { opensToday: opensAt } : {}),
+    }
   }
   const next = nextOpenLabel(rules, now)
   return {
@@ -152,6 +159,8 @@ function parseRule(rule: string): ParsedRule | null {
   for (const chunk of chunks) {
     const plus = chunk.match(/^(\d{1,2}):(\d{2})\+$/)
     if (plus) {
+      // Open-ended: the closing time is unknown, midnight is only a guess.
+      partial = true
       ranges.push([Number(plus[1]) * 60 + Number(plus[2]), 24 * 60])
       continue
     }

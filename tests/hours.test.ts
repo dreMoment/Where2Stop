@@ -64,6 +64,20 @@ describe('opening hours', () => {
     expect(
       openingState('Sa 08:00-18:00; SH 08:00-10:00', saturdayLateMorning).closedRestOfToday,
     ).not.toBe(true)
+    // A quoted note may change the hours.
+    expect(
+      openingState('Sa 07:00-10:00; "by appointment"', saturdayLateMorning).closedRestOfToday,
+    ).not.toBe(true)
+    // "22:00+" has no known closing time.
+    const saturdayAfterMidnight = new Date(2026, 10, 7, 0, 30)
+    expect(openingState('Fr 22:00+', saturdayAfterMidnight).closedRestOfToday).not.toBe(true)
+  })
+
+  it('gives no opening time when the hours are uncertain', () => {
+    const saturdayLateMorning = new Date(2026, 10, 7, 11, 0)
+    const state = openingState('Sa 12:00-18:00; PH 14:00-18:00', saturdayLateMorning)
+    expect(state.opensToday).toBeUndefined()
+    expect(state.closedRestOfToday).not.toBe(true)
   })
 
   it('does not count an opening at midnight as later today', () => {
