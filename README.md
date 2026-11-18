@@ -2,13 +2,20 @@
 
 Offline phone app for a self-supported ultra. Upload stage GPX files (or import saved routes from Strava), keep route variants, and automatically save drinking water and grocery stops from OpenStreetMap. Tracks and stops live in this browser for offline race day.
 
+Live: **https://where2stop.where2watt.cc**
+
+<p>
+  <img src="docs/screenshot-home.png" alt="Home screen with five stages, stage 1 saved offline" width="280">
+  <img src="docs/screenshot-ride.png" alt="Ride mode showing the next water and grocery stops ahead" width="280">
+</p>
+
 ## Race-day workflow
 
 1. At home with signal, open the app and upload a GPX for each stage — or connect Strava and save a route locally. Add extra variants if you already have them.
 2. When you add a GPX, the app automatically queries OpenStreetMap along the track and saves the stops on the phone.
 3. Open the map once on wifi so map tiles get cached for the bits you look at.
 4. Install the app on the phone (Add to Home Screen).
-5. Tap **RIDE**. Start GPS. Next water and next groceries show up to **3** stops **ahead**. Upcoming also lists water and grocery stops from the **last 3 km** in case you want to turn back. Closed shops are grey. If you drift more than **250 m** off the GPX, the phone vibrates, beeps, and shows **OFF ROUTE** (mute if you meant to peel off).
+5. Tap **RIDE**. Start GPS. Next water and next groceries show up to **3** stops **ahead**. Upcoming also lists water and grocery stops from the **last 3 km** in case you want to turn back. Shops closed right now are grey; shops surely closed for the rest of the day drop out of the list. If you drift more than **250 m** off the GPX, the phone vibrates, beeps, and shows **OFF ROUTE** (mute if you meant to peel off).
 
 ## What you can upload
 
@@ -20,7 +27,7 @@ Use **SETTINGS** on the home screen to choose between 1 and 20 stages. Rename a 
 
 ## Strava setup
 
-Strava token exchange needs a small Vercel API (under `/api`). Reuse the how2race / where2watt Strava app (client id `122429`) whose Authorization Callback Domain is **`where2watt.cc`** — Strava allows subdomains, so `where2stop.where2watt.cc` works.
+Strava token exchange needs a small Vercel API (under `/api`). To run your own copy, create a Strava API app at https://www.strava.com/settings/api and set its Authorization Callback Domain to your host. The hosted version reuses the where2watt Strava app (client id `122429`, callback domain **`where2watt.cc`** — Strava allows subdomains, so `where2stop.where2watt.cc` works).
 
 1. Production host: **https://where2stop.where2watt.cc** (Vercel project `where2stop`; the previous host `race-stops.where2watt.cc` is kept for now).
 2. In the Vercel project, add env vars:
@@ -85,6 +92,8 @@ npx vercel alias set <deployment-url> where2stop.where2watt.cc
 ```
 
 Remember to set the Strava env vars on the Vercel project before expecting Connect with Strava to work.
+
+The map uses Carto basemap tiles, which need `VITE_CARTO_API_KEY` (in `.env.local` and on Vercel). Without it the map shows an "API key required" watermark; the ride list works either way.
 
 ## Run locally
 
