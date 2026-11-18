@@ -23,6 +23,22 @@ describe('ride stop selection', () => {
     expect(nextAheadN(stops, 'water', 8, 1).map((stop) => stop.name)).toEqual(['Next'])
   })
 
+  it('ranks stops by distance to reach, so a long detour comes after a closer stop further on', () => {
+    const shore: Stop[] = [
+      { osmId: 'w/a', type: 'water', name: 'Up the hill', lat: 0, lon: 0, alongKm: 20.3, distFromRouteM: 1_500 },
+      { osmId: 'w/b', type: 'water', name: 'By the road', lat: 0, lon: 0, alongKm: 20.9, distFromRouteM: 100 },
+      { osmId: 'w/c', type: 'water', name: 'Behind, far', lat: 0, lon: 0, alongKm: 19.5, distFromRouteM: 2_000 },
+      { osmId: 'w/d', type: 'water', name: 'Behind, near', lat: 0, lon: 0, alongKm: 18, distFromRouteM: 0 },
+    ]
+    expect(nextAheadN(shore, 'water', 20, 1).map((stop) => stop.name)).toEqual(['By the road'])
+    expect(visibleStops(shore, 'water', 20).map((stop) => stop.name)).toEqual([
+      'Behind, near',
+      'Behind, far',
+      'By the road',
+      'Up the hill',
+    ])
+  })
+
   it('includes along-route travel and detour distance in reach labels', () => {
     expect(formatReach(stops[1]!, 8)).toMatchObject({
       main: '2.1 km',

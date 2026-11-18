@@ -72,16 +72,17 @@ export function visibleStops(
     return inLookWindow(s, fromKm)
   })
   if (fromKm == null) return list
+  // Passed stops first, then stops ahead; each group nearest to reach first
+  // (route distance plus detour), so the numbers on screen always count up.
   return [...list].sort((a, b) => {
     const aBack = isBehind(a, fromKm)
     const bBack = isBehind(b, fromKm)
     if (aBack !== bBack) return aBack ? -1 : 1
-    if (aBack && bBack) return b.alongKm - a.alongKm
-    return a.alongKm - b.alongKm
+    return reachKm(a, fromKm) - reachKm(b, fromKm) || a.alongKm - b.alongKm
   })
 }
 
-/** Next stops ahead on the route, nearest first, up to `limit`. */
+/** Next stops ahead on the route, nearest to reach first, up to `limit`. */
 export function nextAheadN(
   stops: Stop[],
   type: StopType,
