@@ -229,7 +229,7 @@ export function RideScreen({
     stop.type === 'grocery' ? openingState(stop.openingHours, now).opensToday : undefined
   const closedRestOfToday = (stop: Stop) =>
     stop.type === 'grocery' && openingState(stop.openingHours, now).closedRestOfToday === true
-  // The next stops in route order (both types). Shops surely closed for the
+  // The next stops by distance to reach (both types). Shops surely closed for the
   // rest of today are left out (they stay in "All stops ahead"); shops that
   // open later today stay, marked with their opening time.
   const later = visibleStops(variant.stops, 'all', fromKm)
@@ -244,7 +244,7 @@ export function RideScreen({
   const confirmedOpen = groceryHeroUnknown
     ? groceryWindow.find(
         (stop) =>
-          stop.alongKm > groceryHero!.alongKm &&
+          reachKm(stop, fromKm) > reachKm(groceryHero!, fromKm) &&
           openingState(stop.openingHours, now).status === 'open',
       )
     : undefined
