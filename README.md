@@ -54,8 +54,6 @@ Strava limits how many people can connect to an app. If connecting fails on the 
 
 ## Run your own copy
 
-### Locally
-
 ```bash
 npm install
 npm run dev        # http://127.0.0.1:4731
@@ -74,16 +72,6 @@ GPX upload and stop search work without any setup. You need two extras:
   `npx vercel dev --listen 4731` also works. For testing the UI without real Strava, set `STRAVA_UI_MOCK=1`.
 
 Before you commit, run `npm run check`. It runs the linter (warnings count as errors), the tests, the type checks and a production build.
-
-### Deploy on Vercel
-
-1. Import the repo into Vercel. It detects Vite on its own.
-2. Add env vars: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `VITE_CARTO_API_KEY`, and optionally `STRAVA_SESSION_SECRET`. The session secret signs the login cookie and defaults to the client secret.
-3. Deploy. The Strava redirect URL is `https://<your-host>/api/auth/strava/callback`.
-
-The app asks Strava for `read,read_all` so private routes show up.
-
-The hosted version deploys from `main` to `where2stop.where2watt.cc` (also `where2stop.vercel.app`; the old `race-stops.where2watt.cc` still works). It uses the where2watt Strava app (client id `122429`, callback domain `where2watt.cc`; subdomains are allowed).
 
 ## How it's built
 
