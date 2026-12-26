@@ -4,6 +4,7 @@ import { downsample, trackDistanceKm } from './geo'
 import { parseGpx } from './gpx'
 import { fetchStopsAlongTrack } from './overpass'
 import { collectedStravaRouteIds } from './race'
+import { GarminScreen } from './screens/GarminScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { RideScreen } from './screens/RideScreen'
 import { StageScreen } from './screens/StageScreen'
@@ -282,7 +283,7 @@ export default function App({
   }
 
   const stage =
-    screen.name === 'home'
+    screen.name === 'home' || screen.name === 'garmin'
       ? undefined
       : race.stages.find((entry) => entry.id === screen.stageId)
 
@@ -333,6 +334,7 @@ export default function App({
           <HomeScreen
             race={race}
             online={online}
+            onOpenGarmin={() => goTo({ name: 'garmin' })}
             onOpenStage={(stageId) => goTo({ name: 'stage', stageId })}
             onSetStageCount={(count) => {
               setError(null)
@@ -342,6 +344,9 @@ export default function App({
             }}
           />
         </div>
+      ) : null}
+      {screen.name === 'garmin' ? (
+        <GarminScreen race={race} online={online} onBack={() => goBack({ name: 'home' })} />
       ) : null}
       {screen.name === 'stage' && stage ? (
         <StageScreen
@@ -401,7 +406,7 @@ export default function App({
           }
         />
       ) : null}
-      {screen.name !== 'home' && !stage ? (
+      {screen.name !== 'home' && screen.name !== 'garmin' && !stage ? (
         <p className="p-4 text-xl font-bold">Stage missing. Go back home.</p>
       ) : null}
     </div>

@@ -2,13 +2,28 @@
  * Local Strava API for `npm run dev:strava`.
  * Uses the same handlers as Vercel `/api` so OAuth + GPX work on localhost
  * (Strava allows localhost redirect URIs).
+ * Also serves `/api/garmin`, keeping its routes in a temporary folder.
  */
 import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
+import os from 'node:os'
 import path from 'node:path'
 import { register } from 'tsx/esm/api'
 
 const port = Number(process.env.STRAVA_DEV_API_PORT || 4741)
+
+process.env.GARMIN_STORE_DIR ??= path.join(os.tmpdir(), 'where2stop-garmin')
+
+async function jsonBody(req) {
+  if (!req.headers['content-type']?.includes('application/json')) return undefined
+  const chunks = []
+  for await (const chunk of req) chunks.push(chunk)
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    return undefined
+  }
+}
 
 function adapt(handler) {
   return async (req, res, params = {}) => {
@@ -98,6 +113,7 @@ function adapt(handler) {
       headers: req.headers,
       query,
       url: req.url,
+      body: await jsonBody(req),
     }
 
     await handler(vercelReq, vercelRes)
@@ -132,6 +148,8 @@ async function main() {
   await add('/api/auth/strava/callback', 'api/auth/strava/callback.ts', ['GET'])
   await add('/api/routes', 'api/routes/index.ts', ['GET'])
   await add('/api/routes/([^/]+)/gpx', 'api/routes/[id]/gpx.ts', ['GET'])
+
+  await add('/api/garmin', 'api/garmin.ts', ['GET', 'PUT', 'DELETE'])
 
   createServer(async (req, res) => {
     try {

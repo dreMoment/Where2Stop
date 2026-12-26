@@ -5,6 +5,8 @@ export type ApiRequest = {
   headers: IncomingHttpHeaders
   query: Partial<Record<string, string | string[]>>
   url?: string
+  /** Parsed when the request is JSON. */
+  body?: unknown
 }
 
 export type ApiResponse = {

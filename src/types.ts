@@ -61,6 +61,7 @@ export type Race = {
 
 export type Screen =
   | { name: 'home' }
+  | { name: 'garmin' }
   | { name: 'stage'; stageId: string }
   | { name: 'variant'; stageId: string; variantId: string }
   | { name: 'ride'; stageId: string }

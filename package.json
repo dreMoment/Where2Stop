@@ -12,9 +12,12 @@
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "garmin:build": "monkeyc -f garmin/monkey.jungle -d edge540 -r -w -o garmin/bin/Where2Stop.prg -y \"$HOME/Library/Application Support/Garmin/ConnectIQ/developer_key.der\"",
+    "garmin:test": "monkeyc -f garmin/local.jungle -d edge540 --unit-test -w -o garmin/bin/test.prg -y \"$HOME/Library/Application Support/Garmin/ConnectIQ/developer_key.der\" && monkeydo garmin/bin/test.prg edge540 -t"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "idb": "^8.0.3",
     "leaflet": "^1.9.4",
     "react": "^19.2.8",
