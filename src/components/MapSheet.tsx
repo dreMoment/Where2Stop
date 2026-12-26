@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { MapView } from './MapView'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useBackToClose } from '../hooks/useBackToClose'
+import { isDoubtful } from '../food'
+import { stopGlyph } from '../stopText'
 import type { Stop, TrackPoint } from '../types'
 
 /** Full-screen route map for ride mode: the stop cards stay where they were underneath. */
@@ -133,9 +135,9 @@ export function MapSheet({
             >
               <span
                 aria-hidden
-                className={`stop-pin shrink-0 stop-pin--${stop.type}`}
+                className={`stop-pin shrink-0 stop-pin--${stop.type} ${isDoubtful(stop) ? 'stop-pin--doubtful' : ''}`}
               >
-                {stop.type === 'water' ? 'W' : 'G'}
+                {stopGlyph(stop)}
               </span>
               <span className="sr-only">Next {stop.type}: </span>
               <span className="w-20 shrink-0 text-lg font-black tabular-nums">{distance}</span>

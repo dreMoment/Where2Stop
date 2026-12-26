@@ -1,5 +1,5 @@
 import { trackDistanceKm } from './geo'
-import type { Race, Stage, Stop, TrackPoint, Variant } from './types'
+import type { FoodKind, Race, Stage, Stop, TrackPoint, Variant } from './types'
 
 export const MIN_STAGE_COUNT = 1
 export const MAX_STAGE_COUNT = 20
@@ -82,6 +82,8 @@ function points(value: unknown): TrackPoint[] {
     : []
 }
 
+const FOOD_KINDS: FoodKind[] = ['petrol', 'small', 'big', 'bakery', 'mall', 'petrol-unconfirmed']
+
 function stop(value: unknown): Stop | null {
   const item = record(value)
   if (!item || (item.type !== 'water' && item.type !== 'grocery')) return null
@@ -103,7 +105,17 @@ function stop(value: unknown): Stop | null {
     alongKm: Math.max(0, finite(item.alongKm, 0)),
     distFromRouteM: Math.max(0, finite(item.distFromRouteM, 0)),
     ...(openingHours !== undefined ? { openingHours } : {}),
+    ...(item.type === 'grocery'
+      ? { food: FOOD_KINDS.find((kind) => kind === item.food) ?? 'small' }
+      : {}),
+    ...(item.unconfirmed === true ? { unconfirmed: true } : {}),
   }
+}
+
+function stopList(value: unknown): Stop[] {
+  return Array.isArray(value)
+    ? value.map(stop).filter((entry): entry is Stop => entry !== null)
+    : []
 }
 
 function variant(value: unknown): Variant | null {
@@ -112,9 +124,7 @@ function variant(value: unknown): Variant | null {
   const id = text(item.id, '')
   const track = points(item.points)
   if (!id || track.length < 2) return null
-  const stops = Array.isArray(item.stops)
-    ? item.stops.map(stop).filter((entry): entry is Stop => entry !== null)
-    : []
+  const stops = stopList(item.stops)
   const origin = source(item.source)
   return {
     id,
@@ -124,6 +134,7 @@ function variant(value: unknown): Variant | null {
     points: track,
     distanceKm: Math.max(0, finite(item.distanceKm, trackDistanceKm(track))),
     stops,
+    spareWater: stopList(item.spareWater),
     fetchedAt: item.fetchedAt === null ? null : finite(item.fetchedAt, 0) || null,
     fetchError: typeof item.fetchError === 'string' ? item.fetchError : null,
     ...(origin ? { source: origin } : {}),

@@ -162,6 +162,15 @@ html body .leaflet-control-attribution {
   background: #15803d;
 }
 
+.stop-pin--doubtful {
+  background: #fff;
+  color: #14532d;
+}
+
+.stop-pin--water.stop-pin--doubtful {
+  color: #1d4ed8;
+}
+
 .stop-pin--closed {
   background: #d4d4d4;
   color: #000;

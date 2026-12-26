@@ -226,7 +226,17 @@ export function MapView({
           <span className="stop-pin stop-pin--water stop-pin--sm stop-pin--legend">W</span> Water
         </span>
         <span className="inline-flex items-center gap-1">
+          <span className="stop-pin stop-pin--water stop-pin--doubtful stop-pin--sm stop-pin--legend">W</span> Not confirmed
+        </span>
+        <span className="inline-flex items-center gap-1">
           <span className="stop-pin stop-pin--grocery stop-pin--sm stop-pin--legend">G</span> Grocery
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="stop-pin stop-pin--grocery stop-pin--sm stop-pin--legend">P</span> Petrol shop
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="stop-pin stop-pin--grocery stop-pin--doubtful stop-pin--sm stop-pin--legend">P</span>/
+          <span className="stop-pin stop-pin--grocery stop-pin--doubtful stop-pin--sm stop-pin--legend">M</span> Backup only
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="stop-pin stop-pin--grocery stop-pin--closed stop-pin--sm stop-pin--legend">✕</span> Closed now

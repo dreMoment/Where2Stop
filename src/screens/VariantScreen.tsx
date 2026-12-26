@@ -11,13 +11,18 @@ export function VariantScreen({
   stage,
   variant,
   onBack,
+  searching,
   onActivate,
+  onSearchStops,
   onDelete,
 }: {
   stage: Stage
   variant: Variant
   onBack: () => void
+  /** A stop search is running, so another can't start. */
+  searching: boolean
   onActivate: () => void
+  onSearchStops: () => void
   onDelete: () => void
 }) {
   const [filter, setFilter] = useState<StopFilter>('all')
@@ -74,6 +79,10 @@ export function VariantScreen({
             Could not find stops for this route: {variant.fetchError}
           </p>
         )}
+
+        <BigButton size="md" disabled={searching} onClick={onSearchStops}>
+          {searching ? 'SEARCHING…' : 'SEARCH STOPS AGAIN'}
+        </BigButton>
 
         <BigButton
           size="md"

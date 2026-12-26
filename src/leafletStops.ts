@@ -1,5 +1,7 @@
 import * as L from 'leaflet'
+import { isDoubtful } from './food'
 import { escapeHtml } from './map'
+import { stopGlyph } from './stopText'
 import type { Stop } from './types'
 
 export type PinState = {
@@ -12,17 +14,20 @@ export type PinState = {
 }
 
 /**
- * Stop pin: water is a round "W" pin, grocery a square "G" pin, a closed shop
- * a grey square with a bold ✕, unknown hours a dashed outline. The 44px box
+ * Stop pin: water is a round "W" pin, shops a square "G" ("P" for petrol
+ * stations, "M" for malls). White means a backup, or water not confirmed as
+ * drinkable. A closed shop is a grey
+ * square with a bold ✕, unknown hours a dashed outline. The 44px box
  * around the 26px pin is the tap target.
  */
 export function stopIcon(stop: Stop, state: PinState = {}): L.DivIcon {
   const kind = state.closed ? 'closed' : stop.type
-  const glyph = state.closed ? '✕' : stop.type === 'water' ? 'W' : 'G'
+  const glyph = state.closed ? '✕' : stopGlyph(stop)
   const classes = [
     'stop-pin',
     `stop-pin--${stop.type}`,
     `stop-pin--${kind}`,
+    isDoubtful(stop) && !state.closed ? 'stop-pin--doubtful' : '',
     state.big ? 'stop-pin--lg' : '',
     state.passed ? 'stop-pin--passed' : '',
     state.unknownHours && !state.closed ? 'stop-pin--unknown' : '',

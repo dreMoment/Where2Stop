@@ -109,6 +109,51 @@ export default function App({
     [patchStage],
   )
 
+  /** Search stops for each route and save them. Returns one message per failure. */
+  async function findStops(stageId: string, variants: Variant[]): Promise<string[]> {
+    const discoveryFailures: string[] = []
+    for (const [index, variant] of variants.entries()) {
+      const label = variant.name || variant.filename || `Route ${index + 1}`
+      try {
+        setProgress(
+          `Finding stops for ${label} (${index + 1}/${variants.length}) — contacting OpenStreetMap…`,
+        )
+        const found = await fetchStopsAlongTrack(variant.points, (done, total) => {
+          const chunkProgress =
+            done === 0 ? `preparing ${total} chunks` : `${done}/${total} chunks fetched`
+          setProgress(
+            `Finding stops for ${label} (${index + 1}/${variants.length}) — ${chunkProgress}`,
+          )
+        })
+        await patchStage(stageId, (current) => ({
+          ...current,
+          variants: current.variants.map((entry) =>
+            entry.id === variant.id
+              ? { ...entry, ...found, fetchedAt: Date.now(), fetchError: null }
+              : entry,
+          ),
+        }))
+      } catch (cause) {
+        const fetchError = message(cause, 'Stop discovery failed.')
+        discoveryFailures.push(`${label}: ${fetchError}`)
+        try {
+          await patchStage(stageId, (current) => ({
+            ...current,
+            variants: current.variants.map((entry) =>
+              // Stops from an earlier search are still saved and usable.
+              entry.id === variant.id && entry.fetchedAt == null ? { ...entry, fetchError } : entry,
+            ),
+          }))
+        } catch (persistError) {
+          discoveryFailures.push(
+            `${label}: ${message(persistError, 'Could not save the stop-discovery error.')}`,
+          )
+        }
+      }
+    }
+    return discoveryFailures
+  }
+
   async function importVariants(
     stageId: string,
     files: File[],
@@ -157,6 +202,7 @@ export default function App({
         points: downsample(entry.points, 20),
         distanceKm: trackDistanceKm(entry.points),
         stops: [],
+        spareWater: [],
         fetchedAt: null,
         fetchError: null,
         source,
@@ -170,46 +216,7 @@ export default function App({
         }
       })
 
-      const discoveryFailures: string[] = []
-      for (const [index, variant] of variants.entries()) {
-        const label = variant.name || variant.filename || `Route ${index + 1}`
-        try {
-          setProgress(
-            `Finding stops for ${label} (${index + 1}/${variants.length}) — contacting OpenStreetMap…`,
-          )
-          const stops = await fetchStopsAlongTrack(variant.points, (done, total) => {
-            const chunkProgress =
-              done === 0 ? `preparing ${total} chunks` : `${done}/${total} chunks fetched`
-            setProgress(
-              `Finding stops for ${label} (${index + 1}/${variants.length}) — ${chunkProgress}`,
-            )
-          })
-          await patchStage(stageId, (current) => ({
-            ...current,
-            variants: current.variants.map((entry) =>
-              entry.id === variant.id
-                ? { ...entry, stops, fetchedAt: Date.now(), fetchError: null }
-                : entry,
-            ),
-          }))
-        } catch (cause) {
-          const fetchError = message(cause, 'Stop discovery failed.')
-          discoveryFailures.push(`${label}: ${fetchError}`)
-          try {
-            await patchStage(stageId, (current) => ({
-              ...current,
-              variants: current.variants.map((entry) =>
-                entry.id === variant.id ? { ...entry, fetchError } : entry,
-              ),
-            }))
-          } catch (persistError) {
-            discoveryFailures.push(
-              `${label}: ${message(persistError, 'Could not save the stop-discovery error.')}`,
-            )
-          }
-        }
-      }
-
+      const discoveryFailures = await findStops(stageId, variants)
       if (discoveryFailures.length > 0) {
         setError(
           `The route${variants.length === 1 ? ' was' : 's were'} saved, but stop discovery had problems: ${discoveryFailures.join(' ')}`,
@@ -234,6 +241,20 @@ export default function App({
     const operation = importQueueRef.current.then(() => importVariants(stageId, files, options))
     importQueueRef.current = operation.catch(() => undefined)
     return operation
+  }
+
+  function searchStopsAgain(stageId: string, variant: Variant) {
+    importQueueRef.current = importQueueRef.current.then(async () => {
+      setFetching(true)
+      setError(null)
+      try {
+        const failures = await findStops(stageId, [variant])
+        if (failures.length > 0) setError(`Stop search failed. ${failures.join(' ')}`)
+      } finally {
+        setFetching(false)
+        setProgress(null)
+      }
+    })
   }
 
   function deleteVariant(stageId: string, variantId: string) {
@@ -350,6 +371,8 @@ export default function App({
         <VariantScreen
           stage={stage}
           variant={variant}
+          searching={fetching}
+          onSearchStops={() => searchStopsAgain(stage.id, variant)}
           onBack={() => goBack({ name: 'stage', stageId: stage.id })}
           onDelete={() => {
             goBack({ name: 'stage', stageId: stage.id })
