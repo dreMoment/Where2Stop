@@ -96,7 +96,7 @@ function fileOf([id, version]: GarminRow): string {
 }
 
 async function readIndex(store: FileStore, folder: string): Promise<GarminRow[]> {
-  const text = await store.read(folder, INDEX_FILE, 'latest')
+  const text = await store.read(folder, INDEX_FILE)
   return text ? (JSON.parse(text) as GarminRow[]) : []
 }
 
@@ -108,7 +108,7 @@ export async function saveRoutes(
   const folder = folderOf(code)
   const [before, paired] = await Promise.all([
     readIndex(store, folder),
-    store.read(folder, PAIRED_FILE, 'latest'),
+    store.read(folder, PAIRED_FILE),
   ])
   const files = routes.map((route) => {
     const pages = pagesOf(route)
@@ -144,7 +144,7 @@ export async function listRoutes(store: FileStore, code: string): Promise<Garmin
   const folder = folderOf(code)
   const [rows, paired] = await Promise.all([
     readIndex(store, folder),
-    store.read(folder, PAIRED_FILE, 'latest'),
+    store.read(folder, PAIRED_FILE),
   ])
   if (paired === null) await store.write(folder, PAIRED_FILE, '{}')
   return rows
@@ -158,8 +158,7 @@ export async function readPage(
   page: number,
 ): Promise<Page | null> {
   if (!ROUTE_ID.test(id) || !/^[0-9a-f]{8}$/.test(version)) return null
-  // A version never changes, so a cached copy is fine.
-  const text = await store.read(folderOf(code), `${id}.${version}`, 'cached')
+  const text = await store.read(folderOf(code), `${id}.${version}`)
   return text ? ((JSON.parse(text) as Page[])[page] ?? null) : null
 }
 
