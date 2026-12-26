@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_STOPS_PER_TYPE, MAX_TRACK_POINTS } from '../shared/garmin'
-import { buildGarminRoute, garminVariants } from '../src/garmin'
+import { buildGarminRoute, diffSent, garminVariants, toSentRoute } from '../src/garmin'
 import { trackDistanceKm } from '../src/geo'
 import type { Stop, TrackPoint, Variant } from '../src/types'
 
@@ -91,5 +91,32 @@ describe('route for the Garmin field', () => {
     const c = variant(straight, [], { id: 'c', fetchedAt: null })
     const stages = [{ id: 's', number: 1, name: 'S', activeVariantId: 'b', variants: [a, b, c] }]
     expect(garminVariants({ stages }).map((v) => v.id)).toEqual(['b', 'a'])
+  })
+})
+
+describe('changes since the last send', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => variant(straight, [], { id, name: id }))
+  const sent = [a!, b!].map(toSentRoute)
+  const changes = (variants: Variant[]) =>
+    diffSent(variants, sent).routes.map((r) => [r.id, r.change])
+
+  it('sees none when nothing changed', () => {
+    expect(diffSent([a!, b!], sent).changed).toBe(false)
+  })
+
+  it('names new, changed and removed routes', () => {
+    expect(changes([{ ...a!, fetchedAt: 2 }, c!])).toEqual([
+      ['a', 'changed'],
+      ['c', 'new'],
+      ['b', 'removed'],
+    ])
+    expect(changes([a!, { ...b!, name: 'renamed' }])).toEqual([
+      ['a', undefined],
+      ['b', 'changed'],
+    ])
+  })
+
+  it('counts a new order as a change', () => {
+    expect(diffSent([b!, a!], sent).changed).toBe(true)
   })
 })

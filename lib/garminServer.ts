@@ -1,17 +1,20 @@
 import { createHash } from 'node:crypto'
 import {
+  GARMIN_KEEP_DAYS,
   MAX_GARMIN_ROUTES,
   MAX_STOPS_PER_TYPE,
   MAX_TRACK_POINTS,
   type GarminRoute,
+  type GarminStatus,
   type GarminStop,
 } from '../shared/garmin.js'
 import type { FileStore } from './garminStore.js'
 
 /** The rows of all routes, so nothing has to list the folder: Vercel's free plan allows few listings. */
 const INDEX_FILE = 'index'
-/** Left by an Edge that uses a code, so the app can spot a mistyped one. */
-const PAIRED_FILE = 'paired'
+/** Left by an Edge that uses a code. Holds which routes it finished loading, and when. */
+const EDGE_FILE = 'edge'
+type EdgeFile = { key?: string; at?: number }
 
 /** Page sizes that keep each download around 4 KB, which suits Bluetooth and the Edge's memory. */
 const POINTS_PER_PAGE = 200
@@ -95,21 +98,43 @@ function fileOf([id, version]: GarminRow): string {
   return `${id}.${version}`
 }
 
-async function readIndex(store: FileStore, folder: string): Promise<GarminRow[]> {
-  const text = await store.read(folder, INDEX_FILE)
-  return text ? (JSON.parse(text) as GarminRow[]) : []
+type Folder = {
+  rows: GarminRow[]
+  /** Changes with the routes. Null without routes. */
+  key: string | null
+  /** Null until an Edge has used the code. */
+  edge: EdgeFile | null
 }
 
+async function readFolder(store: FileStore, folder: string): Promise<Folder> {
+  const [index, edge] = await Promise.all([
+    store.read(folder, INDEX_FILE),
+    store.read(folder, EDGE_FILE),
+  ])
+  return {
+    rows: index ? (JSON.parse(index) as GarminRow[]) : [],
+    key: index ? keyOf(index) : null,
+    edge: edge ? (JSON.parse(edge) as EdgeFile) : null,
+  }
+}
+
+function keyOf(index: string): string {
+  return hash(index).slice(0, 8)
+}
+
+function statusOf(key: string | null, edge: EdgeFile | null): GarminStatus {
+  return { loadedAt: key !== null && edge?.key === key ? (edge.at ?? null) : null }
+}
+
+/** Null when no Edge has used the code, which is probably mistyped. Nothing is stored then. */
 export async function saveRoutes(
   store: FileStore,
   code: string,
   routes: GarminRoute[],
-): Promise<{ paired: boolean }> {
+): Promise<GarminStatus | null> {
   const folder = folderOf(code)
-  const [before, paired] = await Promise.all([
-    readIndex(store, folder),
-    store.read(folder, PAIRED_FILE),
-  ])
+  const before = await readFolder(store, folder)
+  if (!before.edge) return null
   const files = routes.map((route) => {
     const pages = pagesOf(route)
     const text = JSON.stringify(pages)
@@ -129,25 +154,39 @@ export async function saveRoutes(
     return { row, text }
   })
   // The index goes last, so an Edge that syncs meanwhile never finds a route missing.
-  await Promise.all(files.map((f) => store.write(folder, fileOf(f.row), f.text)))
-  await store.write(folder, INDEX_FILE, JSON.stringify(files.map((f) => f.row)))
+  await Promise.all(files.map((f) => store.write(folder, fileOf(f.row), f.text, GARMIN_KEEP_DAYS)))
+  const index = JSON.stringify(files.map((f) => f.row))
+  await store.write(folder, INDEX_FILE, index, GARMIN_KEEP_DAYS)
   const current = new Set(files.map((f) => fileOf(f.row)))
   await store.remove(
     folder,
-    before.map(fileOf).filter((name) => !current.has(name)),
+    before.rows.map(fileOf).filter((name) => !current.has(name)),
   )
-  return { paired: paired !== null }
+  return statusOf(keyOf(index), before.edge)
 }
 
-/** The route list for an Edge. Asking for it is what marks the code as paired. */
-export async function listRoutes(store: FileStore, code: string): Promise<GarminRow[]> {
+/**
+ * The route list for an Edge. Asking for it is what makes the code usable.
+ * `loadedKey` is the key of the list the Edge last finished loading.
+ */
+export async function listRoutes(
+  store: FileStore,
+  code: string,
+  loadedKey?: string,
+): Promise<{ r: GarminRow[]; k: string | null }> {
   const folder = folderOf(code)
-  const [rows, paired] = await Promise.all([
-    readIndex(store, folder),
-    store.read(folder, PAIRED_FILE),
-  ])
-  if (paired === null) await store.write(folder, PAIRED_FILE, '{}')
-  return rows
+  const { rows, key, edge } = await readFolder(store, folder)
+  const loaded = key !== null && loadedKey === key
+  if (!edge || (loaded && edge.key !== key)) {
+    const next: EdgeFile = loaded ? { key, at: Date.now() } : {}
+    await store.write(folder, EDGE_FILE, JSON.stringify(next))
+  }
+  return { r: rows, k: key }
+}
+
+export async function readStatus(store: FileStore, code: string): Promise<GarminStatus> {
+  const { key, edge } = await readFolder(store, folderOf(code))
+  return statusOf(key, edge)
 }
 
 export async function readPage(
@@ -164,6 +203,6 @@ export async function readPage(
 
 export async function removeRoutes(store: FileStore, code: string): Promise<void> {
   const folder = folderOf(code)
-  const rows = await readIndex(store, folder)
+  const { rows } = await readFolder(store, folder)
   await store.remove(folder, [INDEX_FILE, ...rows.map(fileOf)])
 }

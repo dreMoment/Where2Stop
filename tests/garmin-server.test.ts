@@ -12,6 +12,7 @@ let dir: string
 beforeEach(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), 'garmin-test-'))
   process.env.GARMIN_STORE_DIR = dir
+  await call('GET') // the Edge shows its code
 })
 afterEach(async () => {
   delete process.env.GARMIN_STORE_DIR
@@ -77,10 +78,30 @@ describe('Garmin route hand-over', () => {
     expect(row!.slice(3)).toEqual([2, 20, 4_700_000, 799_998, 4_700_002, 800_000])
   })
 
-  it('says whether an Edge has used the code', async () => {
-    expect((await call('PUT', { body: { routes: [route('a')] } })).body.paired).toBe(false)
-    await call('GET')
-    expect((await call('PUT', { body: { routes: [route('a')] } })).body.paired).toBe(true)
+  it('stores nothing for a code no Edge has shown', async () => {
+    const code = 'ZZZZZ99999'
+    const before = await readdir(dir, { recursive: true })
+    expect((await call('PUT', { code, body: { routes: [route('a')] } })).status).toBe(409)
+    expect((await call('GET', { code, query: { status: '1' } })).body).toEqual({ loadedAt: null })
+    expect(await readdir(dir, { recursive: true })).toEqual(before)
+  })
+
+  it('knows when the Edge has loaded the routes that were sent last', async () => {
+    const loadedAt = async () => (await call('GET', { query: { status: '1' } })).body.loadedAt
+    const send = async (id: string) => (await call('PUT', { body: { routes: [route(id)] } })).body
+    expect(await send('a')).toEqual({ loadedAt: null })
+    const k = (await call('GET')).body.k as string
+    expect(await loadedAt()).toBeNull()
+    await call('GET', { query: { k } })
+    const at = await loadedAt()
+    expect(at).toBeGreaterThan(Date.now() - 5_000)
+    // Asking again, or sending the same routes again, changes nothing.
+    await call('GET', { query: { k } })
+    expect(await send('a')).toEqual({ loadedAt: at })
+    // New routes are not loaded yet, also while the Edge still reports the old ones.
+    expect(await send('b')).toEqual({ loadedAt: null })
+    await call('GET', { query: { k } })
+    expect(await loadedAt()).toBeNull()
   })
 
   it('replaces older routes and only changes the version when the content changed', async () => {

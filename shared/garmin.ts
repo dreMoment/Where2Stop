@@ -9,9 +9,9 @@ export type GarminRoute = {
   s: GarminStop[]
 }
 
-export type GarminSendResult = {
-  /** False until an Edge has asked for routes with this code: probably a typo. */
-  paired: boolean
+export type GarminStatus = {
+  /** When the Edge finished loading the routes now on the server, or null if it hasn't. */
+  loadedAt: number | null
 }
 
 export const MAX_GARMIN_ROUTES = 40
