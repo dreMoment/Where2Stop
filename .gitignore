@@ -26,3 +26,6 @@ dist-ssr
 .vercel
 .env.local
 .env
+
+# Garmin data field
+garmin/bin

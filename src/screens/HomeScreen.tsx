@@ -7,11 +7,13 @@ import type { Race } from '../types'
 export function HomeScreen({
   race,
   online,
+  onOpenGarmin,
   onOpenStage,
   onSetStageCount,
 }: {
   race: Race
   online: boolean
+  onOpenGarmin: () => void
   onOpenStage: (stageId: string) => void
   onSetStageCount: (count: number) => void
 }) {
@@ -248,6 +250,20 @@ export function HomeScreen({
               onClick={() => setShowSettings(false)}
             >
               CANCEL
+            </BigButton>
+          </div>
+          <div className="border-t-4 border-black pt-4">
+            <BigButton
+              size="md"
+              onClick={() => {
+                setShowSettings(false)
+                onOpenGarmin()
+              }}
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span>SEND ROUTES TO GARMIN</span>
+                <span aria-hidden>→</span>
+              </span>
             </BigButton>
           </div>
         </form>
