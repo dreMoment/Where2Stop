@@ -38,6 +38,27 @@ module Stops {
         return [first, second];
     }
 
+    //! Closer than this, a stop counts as being on the route.
+    const ON_ROUTE_M = 40;
+
+    //! Which way to turn off for a stop: -1 left, 1 right, 0 when it is on the route.
+    function arrow(stop as StopRow) as Number {
+        return stop[1] < ON_ROUTE_M ? 0 : stop[3];
+    }
+
+    function detour(stop as StopRow, spelledOut as Boolean) as String {
+        if (stop[1] < ON_ROUTE_M) {
+            return "On route";
+        }
+        return formatM(stop[1]) + (spelledOut ? " off route" : " off");
+    }
+
+    //! The app marks water that OpenStreetMap does not confirm as drinkable with a "?".
+    function shownName(stop as StopRow) as String {
+        var name = stop[4];
+        return stop[2] == WATER && name.find("?") != null ? "Unconfirmed" : name;
+    }
+
     function formatM(m as Numeric) as String {
         if (m < 995) {
             return ((m / 10.0 + 0.5).toNumber() * 10).toString() + " m";

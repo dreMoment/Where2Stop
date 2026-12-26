@@ -100,6 +100,19 @@ function settle(finder as RouteFinder, lat as Double, lon as Double, toGoM as Fl
 }
 
 (:test)
+function describesStops(logger as Logger) as Boolean {
+    var fountain = [100, 70, 0, -1, "Fountain?"] as StopRow;
+    Test.assertEqual(Stops.shownName(fountain), "Unconfirmed");
+    Test.assertEqual(Stops.detour(fountain, true), "70 m off route");
+    Test.assertEqual(Stops.arrow(fountain), -1);
+    var shop = [100, 20, 1, 1, "Volg"] as StopRow;
+    Test.assertEqual(Stops.shownName(shop), "Volg");
+    Test.assertEqual(Stops.detour(shop, false), "On route");
+    Test.assertEqual(Stops.arrow(shop), 0);
+    return true;
+}
+
+(:test)
 function picksLoadedCourseOnSharedRoad(logger as Logger) as Boolean {
     // 1.1 km in: 10 km left on A, 12 km on B, 1.1 km on C. Garmin measures 1% longer.
     Test.assertEqual(settle(new RouteFinder(new FakeLibrary()), 47.01d, 8.0d, 10110.0), "A");

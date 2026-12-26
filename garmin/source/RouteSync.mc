@@ -12,6 +12,7 @@ class RouteSync {
     //! A reply can get lost when the phone goes out of range.
     private const TIMEOUT_MS = 60000;
     private const PARTIAL = "partial";
+    private const LOADED = "loaded";
 
     private var _library as RouteLibrary;
     private var _busy as Boolean = false;
@@ -21,11 +22,18 @@ class RouteSync {
     private var _total as Number = 0;
     //! Tells a late reply from the current one.
     private var _request as Number = 0;
+    //! Key of the list being loaded, and of the last one fully loaded. The app shows the latter.
+    private var _listKey as String = "";
+    private var _loadedKey as String = "";
     private var _emptyChecks as Number = 0;
     private var _status as String = "connecting";
 
     public function initialize(library as RouteLibrary) {
         _library = library;
+        var loaded = Storage.getValue(LOADED) as String?;
+        if (loaded != null) {
+            _loadedKey = loaded;
+        }
         _nextAt = System.getTimer();
     }
 
@@ -44,7 +52,7 @@ class RouteSync {
             _status = "phone not answering";
         }
         _queue = [] as Array<RouteRow>;
-        request(null, method(:onRows));
+        request({ "k" => _loadedKey }, method(:onRows));
     }
 
     public function onRows(code as Number, data as Dictionary or String or Null, context as Object) as Void {
@@ -64,6 +72,7 @@ class RouteSync {
             pause(_library.rows().size() == 0 && _emptyChecks <= QUICK_CHECKS ? RETRY_MS : REFRESH_MS);
             return;
         }
+        _listKey = data["k"] as String;
         dropPartial(rows);
         _library.arrange(rows);
         for (var i = 0; i < rows.size(); i++) {
@@ -99,7 +108,14 @@ class RouteSync {
     private function nextPage() as Void {
         if (_queue.size() == 0) {
             _status = "up to date";
-            pause(REFRESH_MS);
+            if (_loadedKey.equals(_listKey)) {
+                pause(REFRESH_MS);
+            } else {
+                _loadedKey = _listKey;
+                Storage.setValue(LOADED, _loadedKey);
+                // The next request tells the server, so the app can show it.
+                pause(0);
+            }
             return;
         }
         var row = _queue[0];
@@ -125,11 +141,11 @@ class RouteSync {
         Storage.deleteValue(PARTIAL);
     }
 
-    private function request(params as Dictionary?, callback as Method(code as Number, data as Dictionary or String or Null, context as Object) as Void) as Void {
+    private function request(params as Dictionary, callback as Method(code as Number, data as Dictionary or String or Null, context as Object) as Void) as Void {
         _request++;
         _busy = true;
         _nextAt = System.getTimer() + TIMEOUT_MS;
-        Communications.makeWebRequest(Config.API, params as Dictionary<Object, Object>?, {
+        Communications.makeWebRequest(Config.API, params as Dictionary<Object, Object>, {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :headers => { "X-Pair-Code" => _library.pairCode() },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,

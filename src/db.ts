@@ -9,7 +9,7 @@ const DB_NAME = 'race-stops'
 const STORE = 'kv'
 const RACE_KEY = 'race'
 const STRAVA_ROUTES_CACHE_KEY = 'strava:routes'
-const GARMIN_KEY = 'garmin'
+const GARMIN_KEY = 'garmin-edge'
 const DB_VERSION = 2
 
 export type StoredGpx = {
@@ -103,10 +103,12 @@ export async function clearStravaRoutesCache(): Promise<void> {
   await (await db()).delete(STORE, STRAVA_ROUTES_CACHE_KEY)
 }
 
+export type SentRoute = { id: string; name: string; km: number; fetchedAt: number | null }
+
 export type GarminLink = {
   code: string
-  /** Which routes were sent last, and when. Missing until the first send. */
-  sent?: { signature: string; count: number; at: number }
+  /** What was sent last, and when. Missing until the first send and after removing it. */
+  sent?: { at: number; routes: SentRoute[]; loadedAt?: number }
 }
 
 export async function loadGarminLink(): Promise<GarminLink | null> {

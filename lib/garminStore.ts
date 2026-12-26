@@ -1,12 +1,12 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { del, get, put } from '@vercel/blob'
-import { GARMIN_KEEP_DAYS } from '../shared/garmin.js'
 
-/** Small private files, grouped in folders and deleted after GARMIN_KEEP_DAYS. */
+/** Small private files, grouped in folders. */
 export type FileStore = {
   read(folder: string, name: string): Promise<string | null>
-  write(folder: string, name: string, text: string): Promise<void>
+  /** Kept for good without `keepDays`. */
+  write(folder: string, name: string, text: string, keepDays?: number): Promise<void>
   remove(folder: string, names: string[]): Promise<void>
 }
 
@@ -16,12 +16,12 @@ const blobStore: FileStore = {
     const found = await get(`${folder}/${name}`, { access: 'private', useCache: false })
     return found?.stream ? new Response(found.stream).text() : null
   },
-  async write(folder, name, text) {
+  async write(folder, name, text, keepDays) {
     await put(`${folder}/${name}`, text, {
       access: 'private',
       allowOverwrite: true,
       contentType: 'application/json',
-      ttlDays: GARMIN_KEEP_DAYS,
+      ttlDays: keepDays,
     })
   },
   async remove(folder, names) {
