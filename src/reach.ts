@@ -3,6 +3,8 @@ import {
   formatKm,
   type LocatedPoint,
 } from './geo'
+import { isBackup } from './food'
+import { openingState } from './hours'
 import type { Stop, StopType, TrackPoint } from './types'
 
 export const DETOUR_MAX_M = 3000
@@ -92,4 +94,97 @@ export function nextAheadN(
   return visibleStops(stops, type, fromKm)
     .filter((s) => !isBehind(s, fromKm))
     .slice(0, Math.max(0, limit))
+}
+
+/**
+ * The food stop to aim for, and a backup worth knowing about.
+ * Backups (malls, petrol stations without a confirmed shop) only become the
+ * main stop when nothing better is left on the route.
+ */
+export function nextFood(
+  stops: Stop[],
+  fromKm: number,
+  now: Date,
+): { main?: Stop; backup?: Stop } {
+  const ahead = nextAheadN(stops, 'grocery', fromKm, stops.length)
+  const isOpen = (stop: Stop) => openingState(stop.openingHours, now).status !== 'closed'
+  const proper = ahead.filter((stop) => !isBackup(stop))
+  const spare = ahead.filter(isBackup)
+  if (proper.length === 0) return { main: spare.find(isOpen) ?? spare[0] }
+  const main = proper.find(isOpen) ?? proper[0]!
+  const backup = spare.find(isOpen)
+  const useful = backup && (!isOpen(main) || reachKm(backup, fromKm) < reachKm(main, fromKm))
+  return { main, ...(useful ? { backup } : {}) }
+}
+
+/** A stretch this long without confirmed water is worth a warning. */
+export const DRY_KM = 10
+/** Warn this far before the last tap, while there is still a choice of taps. */
+export const DRY_WARN_AHEAD_KM = 3
+
+export type DryStretch = {
+  /** Last confirmed tap before it. Missing when there is none left ahead. */
+  last?: Stop
+  /** Distance to the next confirmed tap (detour included) or to the finish. */
+  km: number
+  toFinish: boolean
+}
+
+/**
+ * The next long stretch without confirmed water, if its last tap is the next
+ * one ahead or comes up soon. Give it every known tap, not the short list.
+ */
+export function dryStretch(water: Stop[], fromKm: number, finishKm: number): DryStretch | null {
+  const taps = water
+    .filter((stop) => stop.type === 'water' && !stop.unconfirmed && !isBehind(stop, fromKm))
+    .sort((a, b) => a.alongKm - b.alongKm)
+  if (taps.length === 0) {
+    const km = finishKm - fromKm
+    return km >= DRY_KM ? { km, toFinish: true } : null
+  }
+  for (const [index, last] of taps.entries()) {
+    if (index > 0 && last.alongKm - fromKm > DRY_WARN_AHEAD_KM) return null
+    const later = taps.slice(index + 1)
+    const km = later.length
+      ? Math.min(...later.map((tap) => reachKm(tap, last.alongKm)))
+      : finishKm - last.alongKm
+    if (km >= DRY_KM) return { last, km, toFinish: later.length === 0 }
+  }
+  return null
+}
+
+/** Warning for the water card; `next` is the tap that card shows. */
+export function dryText(dry: DryStretch, next: Stop, fromKm: number): string {
+  const km = `${Math.round(dry.km)} km`
+  const span = dry.toFinish ? `until the finish (${km})` : `for ${km}`
+  if (!dry.last) return `No confirmed water ${span}`
+  if (dry.last.osmId === next.osmId) return `Fill up here: last confirmed water ${span}`
+  return `Fill up soon: after ${formatKm(Math.max(0, dry.last.alongKm - fromKm))}, no confirmed water ${span}`
+}
+
+/** How many stops of each type the "After that" list shows. */
+const COMING_UP_EACH = 2
+
+/**
+ * The next few water and food stops after the ones in `skip`, nearest first.
+ * Each type has its own places, so one can't crowd out the other. Shops surely
+ * closed for the rest of today are left out; ones that open later today stay.
+ */
+export function comingUp(
+  stops: Stop[],
+  fromKm: number,
+  now: Date,
+  skip: ReadonlySet<string | undefined>,
+): Stop[] {
+  const next = (type: StopType) =>
+    nextAheadN(stops, type, fromKm, stops.length)
+      .filter(
+        (stop) =>
+          !skip.has(stop.osmId) &&
+          !(type === 'grocery' && openingState(stop.openingHours, now).closedRestOfToday),
+      )
+      .slice(0, COMING_UP_EACH)
+  return [...next('water'), ...next('grocery')].sort(
+    (a, b) => reachKm(a, fromKm) - reachKm(b, fromKm),
+  )
 }

@@ -1,5 +1,14 @@
 export type StopType = 'water' | 'grocery'
 
+/** What kind of food stop a grocery stop is. The last two are backups only. */
+export type FoodKind =
+  | 'petrol'
+  | 'small'
+  | 'big'
+  | 'bakery'
+  | 'mall'
+  | 'petrol-unconfirmed'
+
 export type TrackPoint = {
   lat: number
   lon: number
@@ -15,6 +24,10 @@ export type Stop = {
   alongKm: number
   distFromRouteM: number
   openingHours?: string | null
+  /** Grocery stops only. */
+  food?: FoodKind
+  /** Water that OpenStreetMap doesn't say is drinkable. */
+  unconfirmed?: true
 }
 
 export type Variant = {
@@ -24,7 +37,10 @@ export type Variant = {
   createdAt: number
   points: TrackPoint[]
   distanceKm: number
+  /** The short list shown everywhere. */
   stops: Stop[]
+  /** Confirmed taps left out of the short list, so ride mode never misses a closer one. */
+  spareWater: Stop[]
   fetchedAt: number | null
   fetchError: string | null
   source?: 'upload' | 'strava'

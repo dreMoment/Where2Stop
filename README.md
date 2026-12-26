@@ -37,10 +37,19 @@ The ride list works even if the map tiles never loaded.
 
 All stops come from [OpenStreetMap](https://www.openstreetmap.org). Google Maps is not used.
 
-- **Water:** drinking water, water points, taps and drinking fountains.
-- **Groceries:** supermarkets, convenience stores, greengrocers, grocery and general stores, bakeries and butchers.
+- **Water:** drinking water, water points, taps and fountains. Anything marked as not drinkable, private or for farm use only is left out. Fountains and taps that OpenStreetMap doesn't confirm are labelled "Not confirmed as drinkable".
+- **Groceries:** petrol station shops, small shops, big supermarkets and bakeries. Each stop says which kind it is.
+- **Backups:** shops inside a mall, and petrol stations where OpenStreetMap doesn't confirm a shop. Ride mode only suggests these as a backup.
 
-A stop is included if it's within 3 km of the route. Each stop shows how far along the route it is and an arrow pointing to it. Up means straight ahead on the route. With GPS on, the arrow points from where you are.
+The water list keeps the closest tap for about every km of route. A tap further off the route stays only where there is nothing closer, and a fountain that isn't confirmed as drinkable never replaces one that is. The "next water" card in ride mode still checks every confirmed tap, so it never skips a closer one.
+
+Before a stretch of 10 km or more without confirmed drinking water, that card tells you to fill up. The warning starts up to 3 km before the last tap.
+
+The grocery list is cut down to stops worth using. A shop is left out if a better one is nearby, needs about the same detour or less, and is open whenever the first one is. Far-off shops stay only where there is nothing closer. Petrol stations known to have no shop, butchers and greengrocers are left out.
+
+The stop search is built for Switzerland. Routes abroad may show no stops.
+
+Stops are at most 3 km from the route. Each stop shows how far along the route it is and an arrow pointing to it. Up means straight ahead on the route. With GPS on, the arrow points from where you are.
 
 Shops show their opening hours when OpenStreetMap has them. Shops that are closed right now are greyed out. Shops that are definitely closed for the rest of the day are hidden. Fountains are always shown as open.
 

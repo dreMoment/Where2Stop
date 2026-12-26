@@ -1,5 +1,5 @@
 import { directionToStopDeg, formatKm, type LocatedPoint } from './geo'
-import type { Stop } from './types'
+import type { FoodKind, Stop } from './types'
 
 /** Short distance label: metres below 1 km. */
 export function formatShort(km: number): string {
@@ -32,4 +32,26 @@ export function formatDist(km: number): string {
   if (km < 0.05) return '0 m'
   if (km < 1) return formatShort(km)
   return `${km.toFixed(1)} km`
+}
+
+const FOOD_TEXT: Record<FoodKind, string> = {
+  petrol: 'Petrol station shop',
+  small: 'Small shop',
+  big: 'Big supermarket',
+  bakery: 'Bakery',
+  mall: 'Inside a mall, slow stop',
+  'petrol-unconfirmed': 'Petrol, shop not confirmed',
+}
+
+/** What kind of food stop this is, or a caution for water that may not be drinkable. */
+export function kindText(stop: Stop): string | null {
+  if (stop.type === 'water') return stop.unconfirmed ? 'Not confirmed as drinkable' : null
+  return FOOD_TEXT[stop.food ?? 'small']
+}
+
+/** One-letter pin label: W water, P petrol station, M mall, G any other shop. */
+export function stopGlyph(stop: Stop): string {
+  if (stop.type === 'water') return 'W'
+  if (stop.food === 'petrol' || stop.food === 'petrol-unconfirmed') return 'P'
+  return stop.food === 'mall' ? 'M' : 'G'
 }

@@ -9,7 +9,7 @@ import { osmTileLayer } from '../map'
 import { StopTypeTag } from './StopList'
 import { addRouteDirectionArrows } from '../leafletRoute'
 import { stopIcon } from '../leafletStops'
-import { detourText } from '../stopText'
+import { detourText, kindText } from '../stopText'
 import { Facts } from './BigButton'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useBackToClose } from '../hooks/useBackToClose'
@@ -338,6 +338,7 @@ export function StopMapModal({
         <h2 id="stop-map-title" className="m-0 text-2xl font-black leading-tight">
           {stop.name}
         </h2>
+        {kindText(stop) && <p className="m-0 text-base font-black">{kindText(stop)}</p>}
         <p className="m-0 text-base font-bold">
           <Facts
             items={[

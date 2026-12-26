@@ -1,6 +1,14 @@
 import type { Stop, StopType, TrackPoint } from '../types'
 import { type LocatedPoint } from '../geo'
-import { detourText, formatDist, formatShort, sideLabel, stopFacts } from '../stopText'
+import { isBackup } from '../food'
+import {
+  detourText,
+  formatDist,
+  formatShort,
+  kindText,
+  sideLabel,
+  stopFacts,
+} from '../stopText'
 import { openingState } from '../hours'
 import { formatReach, isBehind, reachKm, visibleStops } from '../reach'
 
@@ -84,6 +92,7 @@ export function StopCard({
   tagLabel,
   badge,
   distanceLabel = 'to reach',
+  notice,
   track,
   user,
   onClick,
@@ -98,6 +107,8 @@ export function StopCard({
   badge?: string
   /** Says what the big number is measured from. */
   distanceLabel?: string
+  /** Warning shown at the bottom of the card. */
+  notice?: string
   track?: LocatedPoint[]
   user?: TrackPoint | null
   onClick?: (stop: Stop) => void
@@ -116,6 +127,8 @@ export function StopCard({
       ? 'bg-[#dbeafe] border-black border-l-[12px] border-l-[#1d4ed8]'
       : 'bg-[#dcfce7] border-black border-l-[12px] border-l-[#15803d]'
   const unknownHours = hours?.status === 'unknown'
+  const backup = isBackup(stop)
+  const kind = kindText(stop)
 
   const totalKm = fromKm != null ? reachKm(stop, fromKm) : 0
   const onRouteKm = fromKm != null ? Math.abs(stop.alongKm - fromKm) : 0
@@ -131,10 +144,13 @@ export function StopCard({
     : null
   const spoken = [
     `${stop.name}, ${stop.type}${closed ? ', closed' : ''}`,
+    kind,
+    backup ? 'Backup only' : null,
     reach ? `${mainText} ${reach.back ? '' : distanceLabel}`.trim() : null,
     routeLine,
     side ? `Direction: ${side.toLowerCase()}` : null,
     hoursText,
+    notice,
     'Open map',
   ]
     .filter(Boolean)
@@ -169,6 +185,11 @@ export function StopCard({
                 {badge}
               </span>
             )}
+            {backup && (
+              <span className="inline-block border-2 border-black bg-white px-1.5 py-0 text-sm font-black text-black">
+                BACKUP
+              </span>
+            )}
             {closed && (
               <span className="inline-block bg-black px-2 py-0.5 text-sm font-black text-white">
                 CLOSED
@@ -196,6 +217,7 @@ export function StopCard({
               </span>
             )}
           </div>
+          {kind && <div className="mt-0.5 text-base font-black">{kind}</div>}
           <div className="mt-0.5 text-base font-bold text-neutral-800">{routeLine}</div>
         </div>
         {reach && arrowDeg != null && (
@@ -213,6 +235,11 @@ export function StopCard({
           {hours.raw && hours.status === 'unknown' && !huge && (
             <div className="break-words text-sm font-semibold text-neutral-700">{hours.raw}</div>
           )}
+        </div>
+      )}
+      {notice && (
+        <div className="mt-2 border-4 border-black bg-[#fde047] px-2 py-1.5 text-lg font-black leading-tight">
+          {notice}
         </div>
       )}
     </div>

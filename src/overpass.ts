@@ -6,7 +6,9 @@ import {
   withAlong,
   type BBox,
 } from './geo'
-import type { Stop, StopType, TrackPoint } from './types'
+import { classifyFood, thinFood, type FoodPlace, type Outline } from './food'
+import { thinStops } from './thin'
+import type { Stop, TrackPoint } from './types'
 
 const OVERPASS_ENDPOINTS = [
   'https://overpass.osm.ch/api/interpreter',
@@ -15,19 +17,29 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass.kumi.systems/api/interpreter',
 ]
 
-const WATER_MAX_M = 3000
-const GROCERY_MAX_M = 3000
+const STOP_MAX_M = 3000
 const OVERPASS_TIMEOUT_MS = 65_000
 const OSM_MAP_TIMEOUT_MS = 30_000
 
-type OsmEl = {
+type LatLon = { lat: number; lon: number }
+
+export type OsmEl = {
   type: string
   id: number | string
   lat?: number
   lon?: number
-  center?: { lat: number; lon: number }
+  center?: LatLon
+  bounds?: { minlat: number; minlon: number; maxlat: number; maxlon: number }
   tags?: Record<string, string>
+  /** Outline of a way. */
+  geometry?: LatLon[]
+  /** Outline parts of a relation. */
+  members?: Array<{ role?: string; geometry?: LatLon[] }>
 }
+
+const FOOD_SHOPS = 'supermarket|convenience|grocery|general|bakery|kiosk'
+const MALLS = 'mall|department_store'
+const BIG_CHAINS = 'migros|coop|aldi|lidl|landi'
 
 function queryForBox(box: BBox): string {
   const bb = `${box.s},${box.w},${box.n},${box.e}`
@@ -37,82 +49,143 @@ function queryForBox(box: BBox): string {
   nwr["amenity"="water_point"](${bb});
   nwr["man_made"="water_tap"](${bb});
   node["amenity"="fountain"]["drinking_water"!="no"](${bb});
-  nwr["shop"~"^(supermarket|convenience|greengrocer|grocery|general|bakery|butcher)$"](${bb});
+  nwr["shop"~"^(${FOOD_SHOPS})$"](${bb});
+  nwr["amenity"="fuel"](${bb});
 );
-out center tags;`
+out center tags;
+nwr["shop"~"^(${MALLS})$"](${bb});
+out tags geom;
+nwr["shop"~"^(supermarket|convenience)$"]["name"~"^(${BIG_CHAINS})",i](${bb})->.big;
+way["building"]["building"!="roof"](around.big:45);
+out tags geom;`
 }
 
-function classify(tags: Record<string, string> | undefined): StopType | null {
-  if (!tags) return null
-  const shop = tags.shop ?? ''
-  if (
-    shop === 'supermarket' ||
-    shop === 'convenience' ||
-    shop === 'greengrocer' ||
-    shop === 'grocery' ||
-    shop === 'general' ||
-    shop === 'bakery' ||
-    shop === 'butcher'
-  ) {
-    return 'grocery'
-  }
-  if (
+/** Water a rider may drink: not marked undrinkable, private or for farm use only. */
+function isWater(tags: Record<string, string>): boolean {
+  if (tags.drinking_water === 'no') return false
+  if (/^(private|no|agricultural)$/.test(tags.access ?? '')) return false
+  return (
     tags.amenity === 'drinking_water' ||
     tags.amenity === 'water_point' ||
+    tags.amenity === 'fountain' ||
     tags['man_made'] === 'water_tap'
-  ) {
-    return 'water'
+  )
+}
+
+/** OpenStreetMap says it is drinkable. A plain fountain or tap may not be. */
+function isConfirmedDrinkable(tags: Record<string, string>): boolean {
+  return (
+    tags.drinking_water === 'yes' ||
+    tags.amenity === 'drinking_water' ||
+    tags.amenity === 'water_point' ||
+    /^(drinking|bubbler|bottle_refill)$/.test(tags.fountain ?? '')
+  )
+}
+
+function waterName(tags: Record<string, string>): string {
+  const named = tags.name || tags.brand || tags.operator
+  if (named) return named
+  if (tags.amenity === 'fountain') return 'Fountain'
+  if (tags.amenity === 'water_point') return 'Water point'
+  if (tags['man_made'] === 'water_tap') return 'Water tap'
+  return 'Drinking water'
+}
+
+function outlineOf(el: OsmEl): Outline | null {
+  if (el.geometry && el.geometry.length >= 3) return [el.geometry]
+  // A relation's outline can be split over several ways, so join them end to end.
+  const rings = joinRings((el.members ?? []).flatMap((m) => (m.geometry?.length ? [m.geometry] : [])))
+  return rings.length > 0 ? rings : null
+}
+
+function joinRings(parts: LatLon[][]): Outline {
+  const same = (a: LatLon, b: LatLon) => a.lat === b.lat && a.lon === b.lon
+  const left = [...parts]
+  const rings: Outline = []
+  while (left.length > 0) {
+    const ring = [...left.shift()!]
+    while (!same(ring[0]!, ring[ring.length - 1]!)) {
+      const end = ring[ring.length - 1]!
+      const at = left.findIndex((p) => same(p[0]!, end) || same(p[p.length - 1]!, end))
+      if (at < 0) break
+      const part = left.splice(at, 1)[0]!
+      ring.push(...(same(part[0]!, end) ? part : [...part].reverse()).slice(1))
+    }
+    if (ring.length >= 3) rings.push(ring)
   }
-  if (tags.amenity === 'fountain' && tags.drinking_water !== 'no') return 'water'
+  return rings
+}
+
+function positionOf(el: OsmEl): LatLon | null {
+  if (el.lat != null && el.lon != null) return { lat: el.lat, lon: el.lon }
+  if (el.center) return el.center
+  if (el.bounds) {
+    return {
+      lat: (el.bounds.minlat + el.bounds.maxlat) / 2,
+      lon: (el.bounds.minlon + el.bounds.maxlon) / 2,
+    }
+  }
   return null
 }
 
-function stopName(tags: Record<string, string> | undefined, type: StopType): string {
-  const named = tags?.name || tags?.brand || tags?.operator
-  if (named) return named
-  if (type === 'water') {
-    if (tags?.amenity === 'fountain') return 'Fountain'
-    if (tags?.amenity === 'water_point') return 'Water point'
-    if (tags?.['man_made'] === 'water_tap') return 'Water tap'
-    return 'Drinking water'
-  }
-  const shop = tags?.shop
-  if (shop === 'supermarket') return 'Supermarket'
-  if (shop === 'convenience') return 'Convenience store'
-  if (shop === 'bakery') return 'Bakery'
-  if (shop === 'greengrocer') return 'Greengrocer'
-  if (shop === 'butcher') return 'Butcher'
-  return 'Grocery'
-}
+export type FoundStops = { stops: Stop[]; spareWater: Stop[] }
 
-function toStops(track: ReturnType<typeof withAlong>, elements: OsmEl[]): Stop[] {
-  const stops: Stop[] = []
-  const seen = new Set<string>()
+export function toStops(track: ReturnType<typeof withAlong>, elements: OsmEl[]): FoundStops {
+  // The same object can come back from two search boxes, or once with a centre
+  // and once with an outline.
+  const byId = new Map<string, OsmEl>()
   for (const el of elements) {
     const osmId = `${el.type}/${el.id}`
-    if (seen.has(osmId)) continue
-    seen.add(osmId)
-    const lat = el.lat ?? el.center?.lat
-    const lon = el.lon ?? el.center?.lon
-    if (lat == null || lon == null) continue
-    const type = classify(el.tags)
-    if (!type) continue
-    const snap = nearestOnTrack(track, lat, lon)
-    const maxM = type === 'water' ? WATER_MAX_M : GROCERY_MAX_M
-    if (snap.distM > maxM) continue
-    stops.push({
-      osmId,
-      type,
-      name: stopName(el.tags, type),
-      lat,
-      lon,
-      alongKm: snap.alongKm,
-      distFromRouteM: Math.round(snap.distM),
-      openingHours: type === 'grocery' ? el.tags?.opening_hours?.trim() || null : null,
-    })
+    byId.set(osmId, { ...byId.get(osmId), ...el })
   }
-  stops.sort((a, b) => a.alongKm - b.alongKm)
-  return stops
+
+  const water: Stop[] = []
+  const shops: FoodPlace[] = []
+  const stations: FoodPlace[] = []
+  const malls: Outline[] = []
+  const mallPoints: LatLon[] = []
+  const buildings: Outline[] = []
+  const place = (at: LatLon) => {
+    const snap = nearestOnTrack(track, at.lat, at.lon)
+    return { alongKm: snap.alongKm, distFromRouteM: Math.round(snap.distM) }
+  }
+
+  for (const [osmId, el] of byId) {
+    const tags = el.tags ?? {}
+    const at = positionOf(el)
+    const outline = outlineOf(el)
+    if (tags.shop === 'mall' || tags.shop === 'department_store') {
+      if (outline) malls.push(outline)
+      else if (at) mallPoints.push(at)
+    } else if (tags.building && outline) {
+      buildings.push(outline)
+    }
+    if (!at) continue
+    if (tags.amenity === 'fuel') stations.push({ osmId, ...at, tags })
+    else if (isWater(tags)) {
+      const where = place(at)
+      if (where.distFromRouteM > STOP_MAX_M) continue
+      water.push({
+        osmId,
+        type: 'water',
+        name: waterName(tags),
+        ...at,
+        ...where,
+        openingHours: null,
+        ...(isConfirmedDrinkable(tags) ? {} : { unconfirmed: true as const }),
+      })
+    } else if (tags.shop) shops.push({ osmId, ...at, tags })
+  }
+
+  const food = classifyFood(shops, stations, { malls, mallPoints, buildings }).map(
+    (entry): Stop => ({ ...entry, type: 'grocery', ...place(entry) }),
+  )
+  const bestWater = new Set(thinStops(water, (stop) => (stop.unconfirmed ? 1 : 0)))
+  const byRoute = (a: Stop, b: Stop) => a.alongKm - b.alongKm
+  return {
+    stops: [...bestWater, ...thinFood(food)].sort(byRoute),
+    spareWater: water.filter((stop) => !stop.unconfirmed && !bestWater.has(stop)).sort(byRoute),
+  }
 }
 
 async function postOverpass(query: string): Promise<OsmEl[]> {
@@ -147,7 +220,7 @@ async function postOverpass(query: string): Promise<OsmEl[]> {
 async function fetchViaOverpass(
   track: ReturnType<typeof withAlong>,
   onProgress?: (done: number, total: number) => void,
-): Promise<Stop[]> {
+): Promise<FoundStops> {
   const boxes = chunkBboxes(track, 22, 3200)
   const elements: OsmEl[] = []
   onProgress?.(0, boxes.length)
@@ -172,7 +245,7 @@ function tagsFromOsmXml(el: Element): Record<string, string> {
 async function fetchViaOsmMap(
   track: ReturnType<typeof withAlong>,
   onProgress?: (done: number, total: number) => void,
-): Promise<Stop[]> {
+): Promise<FoundStops> {
   const boxes = chunkBboxes(track, 1.2, 3000)
   const elements: OsmEl[] = []
   onProgress?.(0, boxes.length)
@@ -217,6 +290,7 @@ async function fetchViaOsmMap(
         lat,
         lon,
         tags: tagsFromOsmXml(way),
+        geometry: coords,
       })
     })
     onProgress?.(i + 1, boxes.length)
@@ -228,7 +302,7 @@ async function fetchViaOsmMap(
 export async function fetchStopsAlongTrack(
   points: TrackPoint[],
   onProgress?: (done: number, total: number) => void,
-): Promise<Stop[]> {
+): Promise<FoundStops> {
   const track = withAlong(downsample(points, 20))
   try {
     return await fetchViaOverpass(track, onProgress)

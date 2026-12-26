@@ -6,7 +6,8 @@ import { StopFilters, type StopFilter } from '../components/StopFilters'
 import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, nearestOnTrack, withAlong, type LocatedPoint } from '../geo'
 import { openingState } from '../hours'
-import { formatDist } from '../stopText'
+import { isBackup, isDoubtful } from '../food'
+import { formatDist, kindText, stopGlyph } from '../stopText'
 import {
   beepOffRoute,
   ensureNotifyPermission,
@@ -17,8 +18,12 @@ import {
 import {
   GPS_ON_TRACK_M,
   OFF_ROUTE_M,
+  comingUp,
+  dryStretch,
+  dryText,
   isBehind,
   nextAheadN,
+  nextFood,
   reachKm,
   visibleStops,
 } from '../reach'
@@ -30,12 +35,8 @@ const GPS_REFRESH_MS = 3000
 const OFF_ROUTE_CONFIRM = 1
 /** Re-alert while still off route (vibrate + beep + notification). */
 const OFF_ROUTE_REALERT_MS = 20000
-/** Hero cards: next water / grocery candidates ahead on the route. */
-const NEXT_AHEAD_COUNT = 3
 /** Without a new fix for this long, distances are flagged as based on an old position. */
 const STALE_FIX_S = 60
-/** How far down the grocery list to look for one that is open now. */
-const GROCERY_LOOKAHEAD = 6
 
 export function RideScreen({
   stage,
@@ -82,8 +83,24 @@ export function RideScreen({
   const offRoute = Boolean(watching && along && along.distM > OFF_ROUTE_M)
 
   const fromKm = along ? along.alongKm : 0
-  const nextWaters = nextAheadN(variant.stops, 'water', fromKm, NEXT_AHEAD_COUNT)
-  const nextGroceries = nextAheadN(variant.stops, 'grocery', fromKm, NEXT_AHEAD_COUNT)
+  // Every known tap, so a closer one is never hidden and "last water" is true.
+  const allWater = useMemo(
+    () => [...variant.stops.filter((stop) => stop.type === 'water'), ...variant.spareWater],
+    [variant.stops, variant.spareWater],
+  )
+  const waterHero = nextAheadN(allWater, 'water', fromKm, 1)[0]
+  const dry = useMemo(
+    () => dryStretch(allWater, fromKm, variant.distanceKm),
+    [allWater, fromKm, variant.distanceKm],
+  )
+  const mapStops = useMemo(
+    () =>
+      waterHero && !variant.stops.includes(waterHero)
+        ? [...variant.stops, waterHero]
+        : variant.stops,
+    [variant.stops, waterHero],
+  )
+  const { main: groceryHero, backup: groceryBackup } = nextFood(variant.stops, fromKm, now)
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30000)
@@ -220,30 +237,21 @@ export function RideScreen({
 
   const isClosed = (stop: Stop) =>
     stop.type === 'grocery' && openingState(stop.openingHours, now).status === 'closed'
-  const groceryWindow = nextAheadN(variant.stops, 'grocery', fromKm, GROCERY_LOOKAHEAD)
-  const nextOpenGrocery = groceryWindow.find((stop) => !isClosed(stop))
-  const groceryHero = nextOpenGrocery ?? nextGroceries[0]
-  const heroIds = new Set([nextWaters[0]?.osmId, groceryHero?.osmId].filter(Boolean))
+  /** Already shown above the "After that" list. */
+  const heroIds = new Set<string | undefined>(
+    [waterHero?.osmId, groceryHero?.osmId, groceryBackup?.osmId].filter(Boolean),
+  )
   /** Opening time later today for a shop that is closed now, else undefined. */
   const opensToday = (stop: Stop) =>
     stop.type === 'grocery' ? openingState(stop.openingHours, now).opensToday : undefined
-  const closedRestOfToday = (stop: Stop) =>
-    stop.type === 'grocery' && openingState(stop.openingHours, now).closedRestOfToday === true
-  // The next stops by distance to reach (both types). Shops surely closed for the
-  // rest of today are left out (they stay in "All stops ahead"); shops that
-  // open later today stay, marked with their opening time.
-  const later = visibleStops(variant.stops, 'all', fromKm)
-    .filter(
-      (stop) => !isBehind(stop, fromKm) && !heroIds.has(stop.osmId) && !closedRestOfToday(stop),
-    )
-    .slice(0, 4)
-  const waterHero = nextWaters[0]
+  const later = comingUp(variant.stops, fromKm, now, heroIds)
   const groceryHeroUnknown =
     groceryHero != null && groceryHero.type === 'grocery' &&
     openingState(groceryHero.openingHours, now).status === 'unknown'
   const confirmedOpen = groceryHeroUnknown
-    ? groceryWindow.find(
+    ? nextAheadN(variant.stops, 'grocery', fromKm, variant.stops.length).find(
         (stop) =>
+          !isBackup(stop) &&
           reachKm(stop, fromKm) > reachKm(groceryHero!, fromKm) &&
           openingState(stop.openingHours, now).status === 'open',
       )
@@ -430,6 +438,7 @@ export function RideScreen({
             badge={firstId && firstId === waterHero?.osmId ? 'NEXT UP' : undefined}
             distanceLabel={distanceLabel}
             stop={waterHero}
+            notice={dry && waterHero ? dryText(dry, waterHero, fromKm) : undefined}
             fromKm={fromKm}
             now={now}
             track={track}
@@ -462,7 +471,19 @@ export function RideScreen({
               </span>
             </button>
           )}
-
+          {groceryBackup && (
+            <button
+              type="button"
+              onClick={() => setSelectedStop(groceryBackup)}
+              className="-mt-1 min-h-11 cursor-pointer border-0 bg-transparent p-0 text-left text-base font-bold"
+            >
+              Backup only ·{' '}
+              <span className="font-black underline underline-offset-4">
+                {groceryBackup.name} ({formatDist(reachKm(groceryBackup, fromKm))})
+              </span>{' '}
+              · {kindText(groceryBackup)}
+            </button>
+          )}
         </div>
       </div>
 
@@ -482,13 +503,21 @@ export function RideScreen({
                   </span>
                   <span
                     aria-hidden
-                    className={`stop-pin stop-pin--sm stop-pin--${stop.type} ${isClosed(stop) ? 'stop-pin--closed' : ''}`}
+                    className={`stop-pin stop-pin--sm stop-pin--${stop.type} ${
+                      isClosed(stop) ? 'stop-pin--closed' : isDoubtful(stop) ? 'stop-pin--doubtful' : ''
+                    }`}
                   >
-                    {stop.type === 'water' ? 'W' : 'G'}
+                    {stopGlyph(stop)}
                   </span>
                   <span className="line-clamp-2 min-w-0 flex-1 text-base font-bold leading-tight">
                     <span className="sr-only">{stop.type}: </span>
-                    {stop.name}
+                    {/* One line each, so a long name can't push the kind out of view. */}
+                    <span className={kindText(stop) ? 'block truncate' : ''}>{stop.name}</span>
+                    {kindText(stop) && (
+                      <span className="block truncate text-sm font-semibold text-neutral-700">
+                        {kindText(stop)}
+                      </span>
+                    )}
                   </span>
                   {isClosed(stop) && (
                     <span className="shrink-0 whitespace-nowrap bg-black px-1.5 py-0.5 text-xs font-black text-white">
@@ -548,7 +577,7 @@ export function RideScreen({
         <MapSheet
           title={stage.name}
           points={variant.points}
-          stops={variant.stops}
+          stops={mapStops}
           user={gps}
           focusUser={focusRider}
           focusPoints={focusPoints}
@@ -620,6 +649,7 @@ function NextHero({
   tag,
   badge,
   distanceLabel,
+  notice,
   stop,
   fromKm,
   now,
@@ -631,6 +661,7 @@ function NextHero({
   tag: string
   badge?: string
   distanceLabel: string
+  notice?: string
   stop: Stop | undefined
   fromKm: number
   now: Date
@@ -646,6 +677,7 @@ function NextHero({
           tagLabel={tag}
           badge={badge}
           distanceLabel={distanceLabel}
+          notice={notice}
           fromKm={fromKm}
           now={now}
           huge
