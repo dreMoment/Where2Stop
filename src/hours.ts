@@ -4,8 +4,10 @@ export type OpenState = {
   status: OpenStatus
   label: string
   raw: string | null
-  /** Closed now but opens again later today, as "HH:MM". */
-  opensToday?: string
+  /** Closed now but surely opens again later today: time until then, e.g. "2 h 30 min". */
+  opensIn?: string
+  /** Open now: time until closing, when known. */
+  closesIn?: string
   /** Closed now and for the rest of today, with every rule understood. */
   closedRestOfToday?: boolean
 }
@@ -34,13 +36,13 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
 
   let ranges: [number, number][] | null = null
   let overnightRanges: [number, number][] = []
-  let parsedRules = 0
+  const understood: ParsedRule[] = []
   let fullyParsedRules = 0
 
   for (const rule of rules) {
     const parsed = parseRule(rule)
     if (!parsed) continue
-    parsedRules += 1
+    understood.push(parsed)
     if (!parsed.partial) fullyParsedRules += 1
     if (parsed.days.has(day)) ranges = parsed.off ? [] : parsed.ranges
     if (parsed.days.has(previousDay)) {
@@ -56,14 +58,17 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
   const hasComment = /"[^"]*"/.test(raw ?? '')
   const allUnderstood = fullyParsedRules === rules.length && !hasComment
 
+  const spans = openSpans(understood, day)
+  const nextStart = spans.find(([start]) => start > mins)?.[0]
+  const closedLabel = nextStart != null ? `Closed · opens in ${formatWait(nextStart - mins)}` : null
+
   if (ranges == null && overnightRanges.length === 0) {
     // Every rule was understood and none covers today: in OSM syntax that
     // means the place is closed today.
-    if (parsedRules > 0 && parsedRules === rules.length) {
-      const next = nextOpenLabel(rules, now)
+    if (understood.length > 0 && understood.length === rules.length) {
       return {
         status: 'closed',
-        label: next ? `Closed today · opens ${next}` : 'Closed today',
+        label: closedLabel ?? 'Closed today',
         raw: text,
         closedRestOfToday: allUnderstood,
       }
@@ -71,44 +76,70 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
     return { status: 'unknown', label: text, raw: text }
   }
   const activeRanges = [...(ranges ?? []), ...overnightRanges]
-  if (activeRanges.length === 0) {
-    const next = nextOpenLabel(rules, now)
-    return {
-      status: 'closed',
-      label: next ? `Closed · opens ${next}` : `Closed · ${text}`,
-      raw: text,
-      closedRestOfToday: allUnderstood,
-    }
+  if (activeRanges.some(([start, end]) => inRange(mins, start, end))) {
+    // "18:00+" has no closing time; the midnight used for it is only a guess.
+    if (/\d\+/.test(text)) return { status: 'open', label: 'Open · closing time unknown', raw: text }
+    const end = spans.find(([from, to]) => from <= mins && mins < to)?.[1] ?? mins
+    if (end - mins >= WEEK_MIN) return { status: 'open', label: 'Open 24/7', raw: text }
+    const closesIn = formatWait(end - mins)
+    return { status: 'open', label: `Open · closes in ${closesIn}`, raw: text, closesIn }
   }
 
-  for (const [start, end] of activeRanges) {
-    if (inRange(mins, start, end)) {
-      const until = formatMins(end >= 24 * 60 ? end - 24 * 60 : end)
-      return { status: 'open', label: `Open until ${until}`, raw: text }
-    }
-  }
-
-  const later = (ranges ?? [])
-    .map(([start]) => start)
-    .filter((start) => start > mins && start < 24 * 60)
-    .sort((a, b) => a - b)[0]
-  if (later != null) {
-    const opensAt = formatMins(later)
-    return {
-      status: 'closed',
-      label: `Closed · opens ${opensAt}`,
-      raw: text,
-      // Only promise a time when the hours were read in full.
-      ...(allUnderstood ? { opensToday: opensAt } : {}),
-    }
-  }
-  const next = nextOpenLabel(rules, now)
+  const laterToday = (ranges ?? []).some(([start]) => start > mins && start < DAY_MIN)
   return {
     status: 'closed',
-    label: next ? `Closed · opens ${next}` : `Closed · ${text}`,
+    label: closedLabel ?? `Closed · ${text}`,
     raw: text,
-    closedRestOfToday: allUnderstood,
+    ...(laterToday
+      ? // Only promise an opening when the hours were read in full.
+        allUnderstood && nextStart != null
+        ? { opensIn: formatWait(nextStart - mins) }
+        : {}
+      : { closedRestOfToday: allUnderstood }),
   }
+}
+
+const DAY_MIN = 24 * 60
+const WEEK_MIN = 7 * DAY_MIN
+
+/**
+ * Opening spans from yesterday to a good week ahead, in minutes from today's
+ * midnight. Spans that touch are joined, so being open past midnight or
+ * around the clock doesn't look like closing at 00:00.
+ */
+function openSpans(rules: ParsedRule[], today: number): [number, number][] {
+  const all: [number, number][] = []
+  for (let offset = -1; offset <= 8; offset++) {
+    const day = (today + offset + 7) % 7
+    // The last rule for a day wins.
+    const rule = rules.filter((entry) => entry.days.has(day)).at(-1)
+    if (!rule || rule.off) continue
+    for (const [start, end] of rule.ranges) {
+      all.push([start + offset * DAY_MIN, end + offset * DAY_MIN])
+    }
+  }
+  all.sort((a, b) => a[0] - b[0])
+  const joined: [number, number][] = []
+  for (const [start, end] of all) {
+    const last = joined.at(-1)
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end)
+    else joined.push([start, end])
+  }
+  return joined
+}
+
+/** "45 min", "2 h 30 min", "14 h", "1 day 20 h": less detail the longer the wait. */
+export function formatWait(mins: number): string {
+  if (mins < 60) return `${mins} min`
+  if (mins < 10 * 60) {
+    const rest = mins % 60
+    return `${Math.floor(mins / 60)} h${rest ? ` ${rest} min` : ''}`
+  }
+  const hours = Math.round(mins / 60)
+  if (hours < 24) return `${hours} h`
+  const days = Math.floor(hours / 24)
+  const rest = hours % 24
+  return `${days} day${days === 1 ? '' : 's'}${rest ? ` ${rest} h` : ''}`
 }
 
 function stripComments(s: string): string {
@@ -201,30 +232,4 @@ function parseDays(spec: string): Set<number> {
 function inRange(mins: number, start: number, end: number): boolean {
   if (end <= 24 * 60) return mins >= start && mins < end
   return mins >= start || mins < end - 24 * 60
-}
-
-function formatMins(mins: number): string {
-  const wrapped = ((mins % (24 * 60)) + 24 * 60) % (24 * 60)
-  const h = Math.floor(wrapped / 60)
-  const m = wrapped % 60
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
-
-function nextOpenLabel(rules: string[], now: Date): string | null {
-  for (let add = 1; add <= 7; add++) {
-    const d = new Date(now)
-    d.setDate(d.getDate() + add)
-    d.setHours(0, 0, 0, 0)
-    let ranges: [number, number][] | null = null
-    for (const rule of rules) {
-      const parsed = parseRule(rule)
-      if (!parsed || !parsed.days.has(d.getDay())) continue
-      ranges = parsed.off ? [] : parsed.ranges
-    }
-    if (ranges && ranges.length > 0) {
-      const dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]
-      return add === 1 ? `${formatMins(ranges[0]![0])} tomorrow` : `${dayName} ${formatMins(ranges[0]![0])}`
-    }
-  }
-  return null
 }

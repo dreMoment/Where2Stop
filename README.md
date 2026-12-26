@@ -8,7 +8,7 @@ Where2Stop is a phone app for self-supported ultra-distance races. Load your rou
 
 <p>
   <img src="docs/screenshot-home.png" alt="Home screen with five stages, stage 1 saved offline" width="280">
-  <img src="docs/screenshot-ride.png" alt="Ride mode showing the next water and grocery stops ahead" width="280">
+  <img src="docs/screenshot-ride.png" alt="Ride mode with the next water, the next shop and how long until shops open or close" width="280">
 </p>
 
 ## Your data stays on your phone
@@ -51,7 +51,7 @@ The stop search is built for Switzerland. Routes abroad may show no stops.
 
 Stops are at most 3 km from the route. Each stop shows how far along the route it is and an arrow pointing to it. Up means straight ahead on the route. With GPS on, the arrow points from where you are.
 
-Shops show their opening hours when OpenStreetMap has them. Shops that are closed right now are greyed out. Shops that are definitely closed for the rest of the day are hidden. Fountains are always shown as open.
+When OpenStreetMap has a shop's opening hours, the app shows how long until it closes or opens. Shops that are closed right now are greyed out. Shops that are definitely closed for the rest of the day are hidden. Fountains are always shown as open.
 
 The stop search uses free public OpenStreetMap servers. If they're busy, your GPX stays saved and you can try again later.
 

@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { openingState } from '../src/hours'
+import { formatWait, openingState } from '../src/hours'
 
 describe('opening hours', () => {
   it('handles always-open locations', () => {
     expect(openingState('24/7').status).toBe('open')
   })
 
-  it('reports opening and closing times on the current day', () => {
+  it('counts down to closing time', () => {
     const mondayMorning = new Date(2026, 8, 7, 9, 30)
     const mondayEvening = new Date(2026, 8, 7, 19, 0)
 
-    expect(openingState('Mo-Fr 08:00-18:00', mondayMorning).label).toBe('Open until 18:00')
+    expect(openingState('Mo-Fr 08:00-18:00', mondayMorning).label).toBe('Open · closes in 8 h 30 min')
     expect(openingState('Mo-Fr 08:00-18:00', mondayEvening).status).toBe('closed')
   })
 
@@ -18,7 +18,7 @@ describe('opening hours', () => {
     const tuesdayAfterMidnight = new Date(2026, 8, 8, 1, 0)
     expect(openingState('Mo 22:00-02:00', tuesdayAfterMidnight)).toMatchObject({
       status: 'open',
-      label: 'Open until 02:00',
+      label: 'Open · closes in 1 h',
     })
   })
 
@@ -26,18 +26,19 @@ describe('opening hours', () => {
     const saturdayMorning = new Date(2026, 10, 7, 10, 30)
     expect(openingState('Mo-Fr 07:00-12:00,14:00-18:30', saturdayMorning)).toMatchObject({
       status: 'closed',
-      label: 'Closed today · opens Mon 07:00',
+      label: 'Closed · opens in 1 day 21 h',
     })
   })
 
-  it('gives the opening time only when the shop opens again later today', () => {
+  it('gives the time until opening only when the shop opens again later today', () => {
     const saturdayMorning = new Date(2026, 10, 7, 10, 30)
     expect(openingState('Sa 12:00-18:00', saturdayMorning)).toMatchObject({
       status: 'closed',
-      opensToday: '12:00',
+      label: 'Closed · opens in 1 h 30 min',
+      opensIn: '1 h 30 min',
     })
-    expect(openingState('Mo-Fr 08:00-18:00', saturdayMorning).opensToday).toBeUndefined()
-    expect(openingState('Sa 07:00-10:00', saturdayMorning).opensToday).toBeUndefined()
+    expect(openingState('Mo-Fr 08:00-18:00', saturdayMorning).opensIn).toBeUndefined()
+    expect(openingState('Sa 07:00-10:00', saturdayMorning).opensIn).toBeUndefined()
   })
 
   it('marks a shop closed for the rest of today only when every rule is understood', () => {
@@ -73,10 +74,10 @@ describe('opening hours', () => {
     expect(openingState('Fr 22:00+', saturdayAfterMidnight).closedRestOfToday).not.toBe(true)
   })
 
-  it('gives no opening time when the hours are uncertain', () => {
+  it('promises no opening when the hours are uncertain', () => {
     const saturdayLateMorning = new Date(2026, 10, 7, 11, 0)
     const state = openingState('Sa 12:00-18:00; PH 14:00-18:00', saturdayLateMorning)
-    expect(state.opensToday).toBeUndefined()
+    expect(state.opensIn).toBeUndefined()
     expect(state.closedRestOfToday).not.toBe(true)
   })
 
@@ -84,7 +85,32 @@ describe('opening hours', () => {
     const saturdayNight = new Date(2026, 10, 7, 23, 0)
     const state = openingState('Sa 24:00-26:00', saturdayNight)
     expect(state.status).toBe('closed')
-    expect(state.opensToday).toBeUndefined()
+    expect(state.opensIn).toBeUndefined()
+  })
+
+  it('does not treat midnight as closing when the shop stays open', () => {
+    const saturdayNight = new Date(2026, 10, 7, 23, 0)
+    expect(openingState('Mo-Su 00:00-24:00', saturdayNight).label).toBe('Open 24/7')
+    expect(openingState('Sa 08:00-24:00; Su 00:00-02:00', saturdayNight).closesIn).toBe('3 h')
+  })
+
+  it('gives no closing time for open-ended hours', () => {
+    const saturdayNight = new Date(2026, 10, 7, 23, 0)
+    const state = openingState('Sa 18:00+', saturdayNight)
+    expect(state).toMatchObject({ status: 'open', label: 'Open · closing time unknown' })
+    expect(state.closesIn).toBeUndefined()
+  })
+
+  it('counts from now to the next of several openings', () => {
+    const lunch = new Date(2026, 5, 17, 12, 30)
+    expect(openingState('Mo-Fr 07:30-12:00, 15:00-18:30', lunch).opensIn).toBe('2 h 30 min')
+    expect(openingState('Mo-Sa 07:00-12:00', lunch).label).toBe('Closed · opens in 19 h')
+  })
+
+  it('writes waits with less detail the longer they are', () => {
+    expect([1, 59, 60, 95, 599, 600, 1110, 1439, 1440, 2670].map(formatWait)).toEqual([
+      '1 min', '59 min', '1 h', '1 h 35 min', '9 h 59 min', '10 h', '19 h', '1 day', '1 day', '1 day 21 h',
+    ])
   })
 
   it('returns unknown for unsupported complex rules', () => {

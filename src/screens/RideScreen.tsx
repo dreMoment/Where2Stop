@@ -5,7 +5,7 @@ import { StopCard, StopList } from '../components/StopList'
 import { StopFilters, type StopFilter } from '../components/StopFilters'
 import { StopMapModal } from '../components/StopMapModal'
 import { formatKm, nearestOnTrack, withAlong, type LocatedPoint } from '../geo'
-import { openingState } from '../hours'
+import { openingState, type OpenState } from '../hours'
 import { isBackup, isDoubtful } from '../food'
 import { formatDist, kindText, stopGlyph } from '../stopText'
 import {
@@ -241,9 +241,6 @@ export function RideScreen({
   const heroIds = new Set<string | undefined>(
     [waterHero?.osmId, groceryHero?.osmId, groceryBackup?.osmId].filter(Boolean),
   )
-  /** Opening time later today for a shop that is closed now, else undefined. */
-  const opensToday = (stop: Stop) =>
-    stop.type === 'grocery' ? openingState(stop.openingHours, now).opensToday : undefined
   const later = comingUp(variant.stops, fromKm, now, heroIds)
   const groceryHeroUnknown =
     groceryHero != null && groceryHero.type === 'grocery' &&
@@ -519,11 +516,7 @@ export function RideScreen({
                       </span>
                     )}
                   </span>
-                  {isClosed(stop) && (
-                    <span className="shrink-0 whitespace-nowrap bg-black px-1.5 py-0.5 text-xs font-black text-white">
-                      {opensToday(stop) != null ? `OPENS ${opensToday(stop)}` : 'CLOSED'}
-                    </span>
-                  )}
+                  {stop.type === 'grocery' && <HoursBadge hours={openingState(stop.openingHours, now)} />}
                   <span aria-hidden className="text-lg font-black">
                     →
                   </span>
@@ -631,6 +624,30 @@ export function RideScreen({
         />
       )}
     </div>
+  )
+}
+
+/** Open or closed at a glance, with the time left on its own line. */
+function HoursBadge({ hours }: { hours: OpenState }) {
+  if (hours.status === 'unknown') return null
+  const closed = hours.status === 'closed'
+  const wait = closed ? hours.opensIn : hours.closesIn
+  return (
+    <span
+      className={`shrink-0 whitespace-nowrap border-2 border-black px-1.5 py-0.5 text-center text-xs font-black uppercase leading-tight ${
+        closed ? 'bg-black text-white' : 'bg-white text-black'
+      }`}
+    >
+      {wait ? (
+        <>
+          {closed ? 'Opens in' : 'Closes in'} <span className="block">{wait}</span>
+        </>
+      ) : closed ? (
+        'Closed'
+      ) : (
+        'Open'
+      )}
+    </span>
   )
 }
 
