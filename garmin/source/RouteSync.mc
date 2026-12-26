@@ -4,11 +4,16 @@ import Toybox.Lang;
 import Toybox.System;
 
 //! Downloads the rider's routes through the phone, one small page at a time.
+//! Only starts while the rider is looking at the field, to save battery and mobile data.
 class RouteSync {
     private const RETRY_MS = 20000;
     private const REFRESH_MS = 600000;
-    //! Quick checks for the first routes before slowing down, about 10 minutes' worth.
-    private const QUICK_CHECKS = 30;
+    //! Tries every RETRY_MS before slowing down to REFRESH_MS. Waiting for the first routes
+    //! takes about 10 minutes' worth, as the rider is probably setting this up right now.
+    private const SETUP_TRIES = 30;
+    private const TRIES = 3;
+    //! Garmin draws the field about once a second, and only while its screen is open.
+    private const SHOWN_MS = 5000;
     //! A reply can get lost when the phone goes out of range.
     private const TIMEOUT_MS = 60000;
     private const PARTIAL = "partial";
@@ -25,7 +30,8 @@ class RouteSync {
     //! Key of the list being loaded, and of the last one fully loaded. The app shows the latter.
     private var _listKey as String = "";
     private var _loadedKey as String = "";
-    private var _emptyChecks as Number = 0;
+    private var _tries as Number = 0;
+    private var _shownAt as Number?;
     private var _status as String = "connecting";
 
     public function initialize(library as RouteLibrary) {
@@ -42,15 +48,28 @@ class RouteSync {
         return _status;
     }
 
+    //! Call whenever the field is drawn.
+    public function shown() as Void {
+        _shownAt = System.getTimer();
+    }
+
     //! Call about once a second.
     public function tick() as Void {
+        var now = System.getTimer();
+        var shownAt = _shownAt;
         // Subtracting keeps this right when the timer wraps around.
-        if (System.getTimer() - _nextAt < 0) {
+        if (shownAt == null || now - shownAt > SHOWN_MS || now - _nextAt < 0) {
             return;
         }
         if (_busy) {
             _status = "phone not answering";
+            retry();
+            return;
         }
+        requestList();
+    }
+
+    private function requestList() as Void {
         _queue = [] as Array<RouteRow>;
         request({ "k" => _loadedKey }, method(:onRows));
     }
@@ -67,9 +86,12 @@ class RouteSync {
         // The server forgets old routes by itself. Keep them here until new ones arrive.
         if (rows.size() == 0) {
             _status = "send your routes";
-            // Look again soon: the rider is probably setting this up right now.
-            _emptyChecks++;
-            pause(_library.rows().size() == 0 && _emptyChecks <= QUICK_CHECKS ? RETRY_MS : REFRESH_MS);
+            if (_library.rows().size() == 0) {
+                retry();
+            } else {
+                _tries = 0;
+                pause(REFRESH_MS);
+            }
             return;
         }
         _listKey = data["k"] as String;
@@ -93,6 +115,7 @@ class RouteSync {
             fail(code);
             return;
         }
+        _tries = 0;
         var row = _queue[0];
         _library.savePage(row, _page, data);
         _page++;
@@ -108,13 +131,14 @@ class RouteSync {
     private function nextPage() as Void {
         if (_queue.size() == 0) {
             _status = "up to date";
+            _tries = 0;
             if (_loadedKey.equals(_listKey)) {
                 pause(REFRESH_MS);
             } else {
                 _loadedKey = _listKey;
                 Storage.setValue(LOADED, _loadedKey);
-                // The next request tells the server, so the app can show it.
-                pause(0);
+                // Tells the server, so the app can show it.
+                requestList();
             }
             return;
         }
@@ -159,7 +183,14 @@ class RouteSync {
 
     private function fail(code as Number) as Void {
         _status = code == Communications.BLE_CONNECTION_UNAVAILABLE ? "connect your phone" : "sync error " + code;
-        pause(RETRY_MS);
+        retry();
+    }
+
+    //! Tries again soon at first, then rarely: the phone may be out of signal for the whole ride.
+    private function retry() as Void {
+        _tries++;
+        var quick = _library.rows().size() == 0 ? SETUP_TRIES : TRIES;
+        pause(_tries < quick ? RETRY_MS : REFRESH_MS);
     }
 
     private function pause(ms as Number) as Void {

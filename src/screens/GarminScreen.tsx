@@ -205,7 +205,7 @@ export function GarminScreen({
         </Card>
       ) : (
         <Card tone="plain" title={`${count} sent, not on your Edge yet`}>
-          Open Where2Stop on your Edge near your phone. It looks for new routes when it starts and
+          Keep the Where2Stop screen open on your Edge, near your phone. It looks for new routes
           every 10 minutes.
         </Card>
       )}

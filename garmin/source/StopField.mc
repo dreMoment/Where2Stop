@@ -50,6 +50,7 @@ class StopField extends WatchUi.DataField {
     }
 
     public function onUpdate(dc as Dc) as Void {
+        _sync.shown();
         var background = getBackgroundColor();
         var dark = background == Graphics.COLOR_BLACK;
         dc.setColor(background, background);

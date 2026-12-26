@@ -74,7 +74,7 @@ To set it up:
 3. Keep that screen open near your phone, with Garmin Connect running, until it says "send your routes".
 4. In the app, open **SETTINGS → SEND ROUTES TO GARMIN**, enter the code and send. The app tells you when the routes are on your Edge. The Edge saves them, so the ride itself needs no phone or signal.
 
-After you add or change routes, the app shows what is different and you send them again. The Edge looks for changes when an activity screen opens and every 10 minutes after that. Sending replaces all routes on the Edge, up to 40. If you remove the routes from the server, the ones on the Edge stay.
+After you add or change routes, the app shows what is different and you send them again. The Edge looks for changes every 10 minutes, but only while the Where2Stop screen is open, to save battery and mobile data. Sending replaces all routes on the Edge, up to 40. If you remove the routes from the server, the ones on the Edge stay.
 
 On the ride, load the course on the Edge as usual. Garmin does not share a course's line with data fields, so the field picks the route you are on that has the same distance left. Without a course it picks the first route that runs where you are, which can be the wrong one where routes share a road.
 
