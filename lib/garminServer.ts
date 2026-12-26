@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import {
   GARMIN_KEEP_DAYS,
   MAX_GARMIN_ROUTES,
+  MAX_OPENINGS,
   MAX_STOPS_PER_TYPE,
   MAX_TRACK_POINTS,
   type GarminRoute,
@@ -18,7 +19,7 @@ type EdgeFile = { key?: string; at?: number }
 
 /** Page sizes that keep each download around 4 KB, which suits Bluetooth and the Edge's memory. */
 const POINTS_PER_PAGE = 200
-const STOPS_PER_PAGE = 40
+const STOPS_PER_PAGE = 25
 
 /** [id, version, name, pages, length in metres, min lat, min lon, max lat, max lon], degrees ×1e5 */
 export type GarminRow = [string, string, string, number, number, number, number, number, number]
@@ -39,10 +40,18 @@ function isWhole(value: unknown, min: number, max: number): value is number {
   return Number.isInteger(value) && (value as number) >= min && (value as number) <= max
 }
 
+function isHours(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_OPENINGS &&
+    value.every((opening) => isWhole(opening, 0, 2 ** 30 - 1))
+  )
+}
+
 function isStop(value: unknown): value is GarminStop {
   return (
     Array.isArray(value) &&
-    value.length === 5 &&
+    (value.length === 5 || (value.length === 6 && isHours(value[5]))) &&
     isWhole(value[0], 0, 1e8) &&
     isWhole(value[1], 0, 1e5) &&
     isWhole(value[2], 0, 1) &&

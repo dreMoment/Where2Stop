@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_STOPS_PER_TYPE, MAX_TRACK_POINTS } from '../shared/garmin'
+import { MAX_STOPS_PER_TYPE, MAX_TRACK_POINTS, packOpening } from '../shared/garmin'
 import { buildGarminRoute, diffSent, garminVariants, toSentRoute } from '../src/garmin'
 import { trackDistanceKm } from '../src/geo'
 import type { Stop, TrackPoint, Variant } from '../src/types'
@@ -42,6 +42,17 @@ describe('route for the Garmin field', () => {
     const { t } = buildGarminRoute(variant(winding, []))
     expect(t.length / 3).toBeLessThanOrEqual(MAX_TRACK_POINTS)
     expect(t.at(-1)! / 1000).toBeCloseTo(trackDistanceKm(winding), 0)
+  })
+
+  it('adds the opening hours of a shop when they are known', () => {
+    const { s } = buildGarminRoute(
+      variant(straight, [
+        stop({ type: 'grocery', name: 'Volg', alongKm: 1, openingHours: 'Mo-Fr 08:00-18:30; Sa 08:00-16:00; PH off' }),
+        stop({ type: 'grocery', name: 'Kiosk', alongKm: 2, openingHours: null }),
+      ]),
+    )
+    expect(s[0]![5]).toEqual([packOpening(0b0111110, 480, 630), packOpening(0b1000000, 480, 480)])
+    expect(s[1]).toHaveLength(5)
   })
 
   it('lists stops in route order with their side, marks unconfirmed water and drops far ones', () => {

@@ -1,5 +1,15 @@
-/** [metres along route, detour metres, type (0 water, 1 food), side (-1 left, 0 on route, 1 right), name] */
-export type GarminStop = [number, number, 0 | 1, -1 | 0 | 1, string]
+/**
+ * [metres along route, detour metres, type (0 water, 1 food), side (-1 left, 0 on route, 1 right), name, hours]
+ * Hours are missing when unknown, see `packOpening`.
+ */
+export type GarminStop = [number, number, 0 | 1, -1 | 0 | 1, string, number[]?]
+/** Shops with more different openings a week are sent without hours. */
+export const MAX_OPENINGS = 6
+
+/** One number per opening, to save memory on the Edge: 7 bits for the days (Sunday lowest), 11 for the start, 12 for the length. */
+export function packOpening(days: number, start: number, length: number): number {
+  return (days << 23) | (start << 12) | length
+}
 
 /** A route small enough for a Garmin data field. `t` is flat: lat ×1e5, lon ×1e5, metres along route. */
 export type GarminRoute = {

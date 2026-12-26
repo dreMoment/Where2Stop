@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatWait, openingState } from '../src/hours'
+import { formatWait, openingState, weekHours, type Opening } from '../src/hours'
 
 describe('opening hours', () => {
   it('handles always-open locations', () => {
@@ -115,5 +115,47 @@ describe('opening hours', () => {
 
   it('returns unknown for unsupported complex rules', () => {
     expect(openingState('sunrise-sunset').status).toBe('unknown')
+  })
+})
+
+describe('week of opening hours for the Edge', () => {
+  // The same check as `openAt` on the Edge.
+  const isOpen = (week: Opening[], day: number, minute: number) =>
+    week.some(
+      ({ days, start, length }) =>
+        ((days >> day) & 1 && minute >= start && minute < start + length) ||
+        ((days >> ((day + 6) % 7)) & 1 && minute + 1440 < start + length),
+    )
+
+  it('agrees with the opening state at any time of the week', () => {
+    for (const raw of [
+      '24/7',
+      'Mo-Sa 08:00-20:00',
+      'Mo-Fr 08:00-12:00,13:30-18:30; Sa 08:00-16:00',
+      'Mo-Sa 08:00-20:00; PH off',
+      'Mo-Fr 07:00-19:00; We off; Su 09:00-12:00',
+      'Fr,Sa 20:00-03:00',
+      'Mo-Fr 08:00-18:00; Dec 24 08:00-16:00',
+      'Mo-Th 18:00+',
+    ]) {
+      const week = weekHours(raw)!
+      for (let minute = 7; minute < 7 * 1440; minute += 15) {
+        // 1 November 2026 is a Sunday.
+        const at = new Date(2026, 10, 1, 0, minute)
+        const closed = openingState(raw, at).status === 'closed'
+        expect(isOpen(week, Math.floor(minute / 1440), minute % 1440), `${raw} at ${at}`).toBe(!closed)
+      }
+    }
+  })
+
+  it('is null when nothing is known', () => {
+    expect(weekHours(null)).toBeNull()
+    expect(weekHours('by appointment')).toBeNull()
+    expect(weekHours('PH off')).toBeNull()
+  })
+
+  it('knows a shop is closed on Sunday when it only adds a holiday rule', () => {
+    const sunday = new Date(2026, 10, 1, 12)
+    expect(openingState('Mo-Sa 08:00-20:00; PH off', sunday).status).toBe('closed')
   })
 })

@@ -10,7 +10,14 @@ import {
   stopFacts,
 } from '../stopText'
 import { openingState } from '../hours'
-import { formatReach, isBehind, reachKm, visibleStops } from '../reach'
+import {
+  arrivalAt,
+  closedOnArrival,
+  formatReach,
+  isBehind,
+  reachKm,
+  visibleStops,
+} from '../reach'
 
 /** Show the live direction arrow only for stops this close (km of riding). */
 const NEAR_ARROW_KM = 1.5
@@ -114,7 +121,14 @@ export function StopCard({
   onClick?: (stop: Stop) => void
 }) {
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
-  const closed = hours?.status === 'closed'
+  const closedNow = hours?.status === 'closed'
+  // On a ride it matters whether the shop is open when you get there, not now.
+  const riding = fromKm != null && now != null && !isBehind(stop, fromKm)
+  const closed = riding ? closedOnArrival(stop, fromKm, now) : closedNow
+  const arrivalText =
+    riding && hours && hours.status !== 'unknown' && closed !== closedNow
+      ? `${closed ? 'Closed' : 'Open'} when you arrive (~${clockText(arrivalAt(stop, fromKm, now))})`
+      : null
   const reach = fromKm != null ? formatReach(stop, fromKm, { track, user }) : null
   // A live bearing only means something with GPS and when the stop is close.
   const arrowDeg =
@@ -149,6 +163,7 @@ export function StopCard({
     reach ? `${mainText} ${reach.back ? '' : distanceLabel}`.trim() : null,
     routeLine,
     side ? `Direction: ${side.toLowerCase()}` : null,
+    arrivalText,
     hoursText,
     notice,
     'Open map',
@@ -229,8 +244,9 @@ export function StopCard({
       </div>
       {hours && (
         <div className="mt-2 border-t-2 border-black/20 pt-2">
-          <div className={`text-lg font-black ${hours.status === 'unknown' ? 'text-neutral-800' : ''}`}>
-            {hoursText}
+          {arrivalText && <div className="text-lg font-black">{arrivalText}</div>}
+          <div className={`${arrivalText ? 'text-base' : 'text-lg'} font-black ${hours.status === 'unknown' ? 'text-neutral-800' : ''}`}>
+            {arrivalText ? `Now: ${hoursText}` : hoursText}
           </div>
           {hours.raw && hours.status === 'unknown' && !huge && (
             <div className="break-words text-sm font-semibold text-neutral-700">{hours.raw}</div>
@@ -244,6 +260,10 @@ export function StopCard({
       )}
     </div>
   )
+}
+
+function clockText(date: Date): string {
+  return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
 /** Arrow points up = ahead along the route; rotates clockwise toward the stop. */

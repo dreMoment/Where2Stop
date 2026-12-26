@@ -1,13 +1,17 @@
 import {
+  MAX_OPENINGS,
   MAX_STOPS_PER_TYPE,
   MAX_TRACK_POINTS,
   PAIR_CODE_HEADER,
+  packOpening,
   type GarminRoute,
   type GarminStatus,
+  type GarminStop,
 } from '../shared/garmin'
 import type { SentRoute } from './db'
 import { isBackup } from './food'
 import { sideOfTrack, withAlong, type LocatedPoint } from './geo'
+import { weekHours } from './hours'
 import { DETOUR_MAX_M } from './reach'
 import type { Race, Stop, StopType, TrackPoint, Variant } from './types'
 
@@ -70,13 +74,18 @@ export function buildGarminRoute(variant: Variant): GarminRoute {
     ]),
     s: kept.map((stop) => {
       const { side } = sideOfTrack(track, stop.lat, stop.lon)
-      return [
+      const row: GarminStop = [
         Math.round(stop.alongKm * 1000),
         Math.round(stop.distFromRouteM),
         stop.type === 'water' ? 0 : 1,
         side === 'left' ? -1 : side === 'right' ? 1 : 0,
         shorten(stop.name, 28) + (stop.unconfirmed ? '?' : ''),
       ]
+      const week = stop.type === 'grocery' ? weekHours(stop.openingHours) : null
+      if (week && week.length <= MAX_OPENINGS) {
+        row.push(week.map((o) => packOpening(o.days, o.start, o.length)))
+      }
+      return row
     }),
   }
 }

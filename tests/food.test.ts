@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { classifyFood, thinFood, type FoodPlace } from '../src/food'
 import { withAlong } from '../src/geo'
 import { toStops } from '../src/overpass'
-import { comingUp, dryStretch, dryText, nextFood } from '../src/reach'
+import { RIDE_KMH, comingUp, dryStretch, dryText, nextFood } from '../src/reach'
 import { kindText } from '../src/stopText'
 import type { FoodKind, Stop } from '../src/types'
 
@@ -249,6 +249,35 @@ describe('after that', () => {
       stop('open', 'small', 3, 0, 'Mo-Su 08:00-18:00'),
     ]
     expect(list(stops)).toEqual(['later', 'open'])
+  })
+})
+
+describe('shops closed on arrival', () => {
+  const noon = new Date(2026, 5, 17, 12) // a Wednesday
+  // Two hours away, so around 14:00.
+  const far = RIDE_KMH * 2
+
+  it('skips a shop that is open now but closes before you get there', () => {
+    const stops = [
+      stop('closing', 'small', far, 0, 'Mo-Su 08:00-13:00'),
+      stop('open', 'small', far + 5, 0, 'Mo-Su 08:00-18:00'),
+    ]
+    expect(nextFood(stops, 0, noon).main?.name).toBe('open')
+    expect(nextFood(stops, far - 5, noon).main?.name).toBe('closing')
+  })
+
+  it('takes a shop that is closed now but opens before you get there', () => {
+    const stops = [
+      stop('opening', 'small', far, 0, 'Mo-Su 13:30-18:00'),
+      stop('open', 'small', far + 5, 0, 'Mo-Su 08:00-18:00'),
+    ]
+    expect(nextFood(stops, 0, noon).main?.name).toBe('opening')
+  })
+
+  it('keeps unknown hours, and shows the closest shop when all will be closed', () => {
+    const closed = stop('closed', 'small', far, 0, 'Mo-Su 08:00-13:00')
+    expect(nextFood([closed, stop('unknown', 'small', far + 5, 0)], 0, noon).main?.name).toBe('unknown')
+    expect(nextFood([closed, { ...closed, osmId: 'b', name: 'b', alongKm: far + 1 }], 0, noon).main?.name).toBe('closed')
   })
 })
 
