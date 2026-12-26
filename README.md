@@ -80,7 +80,7 @@ On the ride, load the course on the Edge as usual. Garmin does not share a cours
 
 "Unconfirmed" means OpenStreetMap does not say the water is drinkable. The arrow shows on which side of the route a stop is.
 
-Shops that will be closed when you get there are skipped. If all of them will be, the bar turns grey and says "CLOSED". The arrival time comes from your average speed, or 20 km/h for the first 3 km. Shops with unknown hours still show, and public holidays are not taken into account.
+Shops that will be closed when you get there are skipped. If all of them will be, the bar turns grey and says "CLOSED". The arrival time comes from your average speed, or 20 km/h for the first 3 km. Shops with unknown hours still show, with "HOURS UNKNOWN" in the bar ("HOURS?" on narrow fields), and public holidays are not taken into account.
 
 The field keeps at most 120 stops of each type, preferring short detours.
 

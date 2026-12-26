@@ -62,6 +62,7 @@ function skipsShopsClosedOnArrival(logger as Logger) as Boolean {
     next = Stops.nextTwo(stops, Stops.GROCERY, 0.0, 1440 + 18 * 60 + 5, 333.0);
     Test.assertEqual((next[0] as StopRow)[4], "No hours");
     Test.assert(next[1] == null);
+    Test.assert(!Stops.hoursKnown(stops[1]) && Stops.hoursKnown(stops[0]) && Stops.hoursKnown(stops[3]));
     // Not open yet now, but open on arrival.
     next = Stops.nextTwo(stops, Stops.GROCERY, 0.0, 1440 + 7 * 60 + 45, 333.0);
     Test.assertEqual((next[0] as StopRow)[4], "Volg");

@@ -17,18 +17,21 @@ module Stops {
     const DAY_MIN = 1440;
     const WEEK_MIN = 10080;
 
+    function hoursKnown(stop as StopRow) as Boolean {
+        return (stop as Array).size() >= 6;
+    }
+
     //! Whether a stop is open at a minute of the week, counted from Sunday 00:00.
     //! Water and shops with unknown hours count as open.
     //! Each opening is one number: 7 bits for the days (Sunday lowest), 11 for the start
     //! minute and 12 for the length.
     function openAt(stop as StopRow, minuteOfWeek as Number) as Boolean {
-        var values = stop as Array;
-        if (values.size() < 6) {
+        if (!hoursKnown(stop)) {
             return true;
         }
         var day = minuteOfWeek / DAY_MIN;
         var minute = minuteOfWeek % DAY_MIN;
-        var openings = values[5] as Array<Number>;
+        var openings = (stop as Array)[5] as Array<Number>;
         for (var i = 0; i < openings.size(); i++) {
             var days = openings[i] >> 23;
             var start = (openings[i] >> 12) & 0x7FF;

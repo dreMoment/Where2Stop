@@ -150,6 +150,8 @@ class StopField extends WatchUi.DataField {
         } else if (!water && next[0] != null && _foodClosed) {
             title = w >= 200 ? title + " - CLOSED" : "CLOSED";
             color = Graphics.COLOR_DK_GRAY;
+        } else if (!water && next[0] != null && !Stops.hoursKnown(next[0] as StopRow)) {
+            title = w >= 200 ? title + " - HOURS UNKNOWN" : title + " - HOURS?";
         } else if (routeName != null) {
             title = routeName;
         }
