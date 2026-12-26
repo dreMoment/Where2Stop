@@ -135,8 +135,8 @@ export function StopCard({
   const mainText = reach ? `${formatDist(totalKm)}${reach.back ? ' behind' : ''}` : null
   // Only repeat the on-route distance when it differs enough to matter.
   const routeLine = reach
-    ? `${totalKm - onRouteKm >= 0.5 ? `${formatShort(onRouteKm)} on route · ` : ''}${detourText(stop, track)}`
-    : stopFacts(stop, track)
+    ? `${totalKm - onRouteKm >= 0.5 ? `${formatShort(onRouteKm)} on route · ` : ''}${detourText(stop)}`
+    : stopFacts(stop)
   const hoursText = hours
     ? hours.status === 'unknown'
       ? 'Opening status unknown'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -89,7 +89,6 @@ export function StopMapModal({
       ? null
       : 'This device has no GPS, so only the stop is shown.',
   )
-  const track = useMemo(() => withAlong(points), [points])
 
   const hours = stop.type === 'grocery' ? openingState(stop.openingHours, now) : null
   const user = userProp ?? gpsUser
@@ -341,11 +340,7 @@ export function StopMapModal({
         {kindText(stop) && <p className="m-0 text-base font-black">{kindText(stop)}</p>}
         <p className="m-0 text-base font-bold">
           <Facts
-            items={[
-              `km ${stop.alongKm.toFixed(1)}`,
-              detourText(stop, track).replace(/, (left|right) side$/, ''),
-              detourText(stop, track).match(/(left|right) side$/)?.[0],
-            ]}
+            items={[`km ${stop.alongKm.toFixed(1)}`, detourText(stop)]}
           />
         </p>
         {hours?.raw && (
