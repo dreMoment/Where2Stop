@@ -38,10 +38,42 @@ function ranksByReachAndSkipsPassed(logger as Logger) as Boolean {
         [20900, 100, 0, -1, "By the road"],
         [30000, 0, 0, 0, "Later"]
     ] as Array<StopRow>;
-    var next = Stops.nextTwo(stops, Stops.WATER, 20000.0);
+    var next = Stops.nextTwo(stops, Stops.WATER, 20000.0, 0, 333.0);
     Test.assertEqual((next[0] as StopRow)[4], "By the road");
     Test.assertEqual((next[1] as StopRow)[4], "Up the hill");
-    return Stops.nextTwo(stops, Stops.WATER, 31000.0)[0] == null;
+    return Stops.nextTwo(stops, Stops.WATER, 31000.0, 0, 333.0)[0] == null;
+}
+
+//! Volg is open Monday 08:00-18:30.
+(:test)
+function skipsShopsClosedOnArrival(logger as Logger) as Boolean {
+    var monday = [(2 << 23) | (480 << 12) | 630] as Array<Number>;
+    var saturdayNight = [(64 << 23) | (1200 << 12) | 420] as Array<Number>;
+    var stops = [
+        [10000, 0, 1, 0, "Volg", monday],
+        [20000, 0, 1, 0, "No hours"],
+        [30000, 0, 1, 0, "Bar", saturdayNight],
+        [40000, 0, 1, 0, "Never", [] as Array<Number>]
+    ] as Array<StopRow>;
+    // 10 km at 20 km/h take 30 minutes: 17:50 is early enough, 18:05 is not.
+    var next = Stops.nextTwo(stops, Stops.GROCERY, 0.0, 1440 + 17 * 60 + 50, 333.0);
+    Test.assertEqual((next[0] as StopRow)[4], "Volg");
+    Test.assertEqual((next[1] as StopRow)[4], "No hours");
+    next = Stops.nextTwo(stops, Stops.GROCERY, 0.0, 1440 + 18 * 60 + 5, 333.0);
+    Test.assertEqual((next[0] as StopRow)[4], "No hours");
+    Test.assert(next[1] == null);
+    Test.assert(!Stops.hoursKnown(stops[1]) && Stops.hoursKnown(stops[0]) && Stops.hoursKnown(stops[3]));
+    // Not open yet now, but open on arrival.
+    next = Stops.nextTwo(stops, Stops.GROCERY, 0.0, 1440 + 7 * 60 + 45, 333.0);
+    Test.assertEqual((next[0] as StopRow)[4], "Volg");
+    // All closed: the closest one, alone.
+    next = Stops.nextTwo(stops, Stops.GROCERY, 25000.0, 3 * 1440, 333.0);
+    Test.assertEqual((next[0] as StopRow)[4], "Bar");
+    Test.assert(next[1] == null);
+    // Open past Saturday midnight, which is where the week wraps around.
+    Test.assert(Stops.openAt(stops[2], 6 * 1440 + 1300));
+    Test.assert(Stops.openAt(stops[2], 170));
+    return !Stops.openAt(stops[2], 185);
 }
 
 (:test)

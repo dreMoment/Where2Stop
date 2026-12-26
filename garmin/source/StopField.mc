@@ -1,6 +1,7 @@
 import Toybox.Activity;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Time;
 import Toybox.WatchUi;
 
 //! Shows the next water and grocery stop along the route.
@@ -11,6 +12,8 @@ class StopField extends WatchUi.DataField {
     private var _hasGps as Boolean = false;
     private var _water as [StopRow?, StopRow?] = [null, null];
     private var _food as [StopRow?, StopRow?] = [null, null];
+    //! True when even the best shop will be closed when the rider gets there.
+    private var _foodClosed as Boolean = false;
     //! Shows the name of a newly picked route for a while, so the rider can check it.
     private const NAME_S = 10;
     private var _namedId as String = "";
@@ -44,9 +47,30 @@ class StopField extends WatchUi.DataField {
             } else if (_nameLeftS > 0) {
                 _nameLeftS--;
             }
-            _water = Stops.nextTwo(route.stops, Stops.WATER, route.tracker.alongM());
-            _food = Stops.nextTwo(route.stops, Stops.GROCERY, route.tracker.alongM());
+            var alongM = route.tracker.alongM();
+            var minute = minuteOfWeek();
+            var mPerMin = paceOf(info);
+            _water = Stops.nextTwo(route.stops, Stops.WATER, alongM, minute, mPerMin);
+            _food = Stops.nextTwo(route.stops, Stops.GROCERY, alongM, minute, mPerMin);
+            var shop = _food[0];
+            _foodClosed = shop != null && !Stops.openOnArrival(shop, alongM, minute, mPerMin);
         }
+    }
+
+    //! Counted from Sunday 00:00, in local time.
+    private function minuteOfWeek() as Number {
+        var now = Time.Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+        return ((now.day_of_week as Number) - 1) * 1440 + now.hour * 60 + now.min;
+    }
+
+    //! Metres per minute: the average of this ride, or 20 km/h until that says something.
+    private function paceOf(info as Activity.Info) as Float {
+        var speed = info.averageSpeed;
+        var distance = info.elapsedDistance;
+        if (speed == null || distance == null || distance < 3000 || speed < 2) {
+            return 333.0;
+        }
+        return speed * 60;
     }
 
     public function onUpdate(dc as Dc) as Void {
@@ -123,6 +147,11 @@ class StopField extends WatchUi.DataField {
         if (route != null && route.tracker.isOffRoute()) {
             title = w >= 200 ? title + " - OFF ROUTE" : "OFF ROUTE";
             color = 0xAA0000;
+        } else if (!water && next[0] != null && _foodClosed) {
+            title = w >= 200 ? title + " - CLOSED" : "CLOSED";
+            color = Graphics.COLOR_DK_GRAY;
+        } else if (!water && next[0] != null && !Stops.hoursKnown(next[0] as StopRow)) {
+            title = w >= 200 ? title + " - HOURS UNKNOWN" : title + " - HOURS?";
         } else if (routeName != null) {
             title = routeName;
         }
@@ -157,6 +186,9 @@ class StopField extends WatchUi.DataField {
             after = " · " + (second == null ? "last one" : "next " + Stops.formatM(Stops.reachM(second, alongM)));
         }
         var lines = water ? [detour, name + after] : [name, detour + after];
+        if (!water && _foodClosed && wide) {
+            lines[1] = detour + " · closed on arrival";
+        }
         var arrows = water ? [Stops.arrow(stop), 0] : [0, Stops.arrow(stop)];
 
         var fonts = tall

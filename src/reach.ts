@@ -4,7 +4,7 @@ import {
   type LocatedPoint,
 } from './geo'
 import { isBackup } from './food'
-import { openingState } from './hours'
+import { openingState, type OpenState } from './hours'
 import type { Stop, StopType, TrackPoint } from './types'
 
 export const DETOUR_MAX_M = 3000
@@ -38,6 +38,22 @@ export function isBehind(stop: Stop, fromKm: number): boolean {
 /** Ride along the track to the snap, then peel off. */
 export function reachKm(stop: Stop, fromKm: number): number {
   return Math.abs(stop.alongKm - fromKm) + stop.distFromRouteM / 1000
+}
+
+/** A cautious guess with short breaks, to estimate when you reach a shop. */
+export const RIDE_KMH = 20
+
+export function arrivalAt(stop: Stop, fromKm: number, now: Date): Date {
+  return new Date(now.getTime() + (reachKm(stop, fromKm) / RIDE_KMH) * 3_600_000)
+}
+
+/** Opening state when you get there, not now. */
+export function stateOnArrival(stop: Stop, fromKm: number, now: Date): OpenState {
+  return openingState(stop.openingHours, arrivalAt(stop, fromKm, now))
+}
+
+export function closedOnArrival(stop: Stop, fromKm: number, now: Date): boolean {
+  return stop.type === 'grocery' && stateOnArrival(stop, fromKm, now).status === 'closed'
 }
 
 /**
@@ -97,7 +113,8 @@ export function nextAheadN(
 }
 
 /**
- * The food stop to aim for, and a backup worth knowing about.
+ * The food stop to aim for, and a backup worth knowing about. Shops that will be
+ * closed when you get there are skipped, unless nothing else is left.
  * Backups (malls, petrol stations without a confirmed shop) only become the
  * main stop when nothing better is left on the route.
  */
@@ -107,7 +124,7 @@ export function nextFood(
   now: Date,
 ): { main?: Stop; backup?: Stop } {
   const ahead = nextAheadN(stops, 'grocery', fromKm, stops.length)
-  const isOpen = (stop: Stop) => openingState(stop.openingHours, now).status !== 'closed'
+  const isOpen = (stop: Stop) => !closedOnArrival(stop, fromKm, now)
   const proper = ahead.filter((stop) => !isBackup(stop))
   const spare = ahead.filter(isBackup)
   if (proper.length === 0) return { main: spare.find(isOpen) ?? spare[0] }
@@ -168,7 +185,8 @@ const COMING_UP_EACH = 2
 /**
  * The next few water and food stops after the ones in `skip`, nearest first.
  * Each type has its own places, so one can't crowd out the other. Shops surely
- * closed for the rest of today are left out; ones that open later today stay.
+ * closed from when you get there until the end of that day are left out; ones that
+ * open later that day stay.
  */
 export function comingUp(
   stops: Stop[],
@@ -181,7 +199,7 @@ export function comingUp(
       .filter(
         (stop) =>
           !skip.has(stop.osmId) &&
-          !(type === 'grocery' && openingState(stop.openingHours, now).closedRestOfToday),
+          !(type === 'grocery' && stateOnArrival(stop, fromKm, now).closedRestOfToday),
       )
       .slice(0, COMING_UP_EACH)
   return [...next('water'), ...next('grocery')].sort(

@@ -44,7 +44,9 @@ function route(id: string, points = 3, stops = 1): GarminRoute {
     id,
     n: `Tour ${id} Zürich`,
     t: Array.from({ length: points }, (_, i) => [4_700_000 + i, 800_000 - i, i * 10]).flat(),
-    s: Array.from({ length: stops }, (_, i): GarminStop => [i * 5, 20, 0, 1, `Tap ${i}`]),
+    s: Array.from({ length: stops }, (_, i): GarminStop =>
+      i % 2 ? [i * 5, 20, 0, 1, `Tap ${i}`] : [i * 5, 20, 1, 1, `Shop ${i}`, Array(6).fill(1_000_000_000)],
+    ),
   }
 }
 

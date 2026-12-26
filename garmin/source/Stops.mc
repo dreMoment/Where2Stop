@@ -1,6 +1,7 @@
 import Toybox.Lang;
 
 //! [metres along route, detour metres, type (0 water, 1 grocery), side (-1 left, 1 right), name]
+//! Shops with known hours have a sixth value, see `Stops.openAt`.
 typedef StopRow as [Number, Number, Number, Number, String];
 
 module Stops {
@@ -13,10 +14,47 @@ module Stops {
         return (ahead < 0 ? 0.0 : ahead) + stop[1];
     }
 
-    //! The two closest stops of a type still ahead, counting the detour.
-    function nextTwo(stops as Array<StopRow>, type as Number, alongM as Float) as [StopRow?, StopRow?] {
+    const DAY_MIN = 1440;
+    const WEEK_MIN = 10080;
+
+    function hoursKnown(stop as StopRow) as Boolean {
+        return (stop as Array).size() >= 6;
+    }
+
+    //! Whether a stop is open at a minute of the week, counted from Sunday 00:00.
+    //! Water and shops with unknown hours count as open.
+    //! Each opening is one number: 7 bits for the days (Sunday lowest), 11 for the start
+    //! minute and 12 for the length.
+    function openAt(stop as StopRow, minuteOfWeek as Number) as Boolean {
+        if (!hoursKnown(stop)) {
+            return true;
+        }
+        var day = minuteOfWeek / DAY_MIN;
+        var minute = minuteOfWeek % DAY_MIN;
+        var openings = (stop as Array)[5] as Array<Number>;
+        for (var i = 0; i < openings.size(); i++) {
+            var days = openings[i] >> 23;
+            var start = (openings[i] >> 12) & 0x7FF;
+            var end = start + (openings[i] & 0xFFF);
+            if ((((days >> day) & 1) == 1 && minute >= start && minute < end)
+                || (((days >> ((day + 6) % 7)) & 1) == 1 && minute + DAY_MIN < end)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function openOnArrival(stop as StopRow, alongM as Float, minute as Number, mPerMin as Float) as Boolean {
+        return openAt(stop, (minute + (reachM(stop, alongM) / mPerMin).toNumber()) % WEEK_MIN);
+    }
+
+    //! The two closest stops of a type still ahead, counting the detour. Skips shops that will be
+    //! closed when the rider gets there. If all will be, returns only the closest of those.
+    function nextTwo(stops as Array<StopRow>, type as Number, alongM as Float,
+                     minute as Number, mPerMin as Float) as [StopRow?, StopRow?] {
         var first = null as StopRow?;
         var second = null as StopRow?;
+        var closed = null as StopRow?;
         for (var i = 0; i < stops.size(); i++) {
             var stop = stops[i];
             // Same 50 m grace as the phone app before a stop counts as passed.
@@ -28,6 +66,12 @@ module Stops {
             if (second != null && stop[0] - alongM > reachM(second, alongM)) {
                 break;
             }
+            if (!openOnArrival(stop, alongM, minute, mPerMin)) {
+                if (closed == null || reach < reachM(closed, alongM)) {
+                    closed = stop;
+                }
+                continue;
+            }
             if (first == null || reach < reachM(first, alongM)) {
                 second = first;
                 first = stop;
@@ -35,7 +79,7 @@ module Stops {
                 second = stop;
             }
         }
-        return [first, second];
+        return first == null ? [closed, null] : [first, second];
     }
 
     //! Closer than this, a stop counts as being on the route.

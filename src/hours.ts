@@ -29,7 +29,7 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
     return { status: 'open', label: 'Open 24/7', raw: text }
   }
 
-  const rules = text.split(';').map((r) => r.trim()).filter(Boolean)
+  const rules = splitRules(text)
   const day = now.getDay()
   const previousDay = (day + 6) % 7
   const mins = now.getHours() * 60 + now.getMinutes()
@@ -75,8 +75,10 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
     }
     return { status: 'unknown', label: text, raw: text }
   }
-  const activeRanges = [...(ranges ?? []), ...overnightRanges]
-  if (activeRanges.some(([start, end]) => inRange(mins, start, end))) {
+  const openNow =
+    (ranges ?? []).some(([start, end]) => mins >= start && mins < end) ||
+    overnightRanges.some(([, end]) => mins < end - DAY_MIN)
+  if (openNow) {
     // "18:00+" has no closing time; the midnight used for it is only a guess.
     if (/\d\+/.test(text)) return { status: 'open', label: 'Open · closing time unknown', raw: text }
     const end = spans.find(([from, to]) => from <= mins && mins < to)?.[1] ?? mins
@@ -101,6 +103,41 @@ export function openingState(raw: string | null | undefined, now = new Date()): 
 
 const DAY_MIN = 24 * 60
 const WEEK_MIN = 7 * DAY_MIN
+
+/** Open on `days` (bit 0 is Sunday) from `start` for `length` minutes, maybe past midnight. */
+export type Opening = { days: number; start: number; length: number }
+
+const ALL_DAYS = 0b1111111
+
+/**
+ * The opening hours of a normal week. Null when unknown. Days that no readable rule
+ * covers count as open unless every rule was read, so a shop is only called closed
+ * when it surely is.
+ */
+export function weekHours(raw: string | null | undefined): Opening[] | null {
+  const text = stripComments(raw ?? '').trim()
+  if (!text) return null
+  if (/^(open )?24\/7$/i.test(text)) return [{ days: ALL_DAYS, start: 0, length: DAY_MIN }]
+  const rules = splitRules(text)
+  const understood = rules.map(parseRule).filter((rule) => rule !== null)
+  if (understood.length === 0) return null
+  const week: Opening[] = []
+  const add = (day: number, start: number, length: number) => {
+    const same = week.find((entry) => entry.start === start && entry.length === length)
+    if (same) same.days |= 1 << day
+    else week.push({ days: 1 << day, start, length })
+  }
+  for (let day = 0; day < 7; day++) {
+    // The last rule for a day wins.
+    const rule = understood.filter((entry) => entry.days.has(day)).at(-1)
+    if (!rule) {
+      if (understood.length < rules.length) add(day, 0, DAY_MIN)
+    } else if (!rule.off) {
+      for (const [start, end] of rule.ranges) add(day, start, end - start)
+    }
+  }
+  return week
+}
 
 /**
  * Opening spans from yesterday to a good week ahead, in minutes from today's
@@ -140,6 +177,14 @@ export function formatWait(mins: number): string {
   const days = Math.floor(hours / 24)
   const rest = hours % 24
   return `${days} day${days === 1 ? '' : 's'}${rest ? ` ${rest} h` : ''}`
+}
+
+/** Without "PH off": holidays aren't evaluated, and it says nothing about other days. */
+function splitRules(text: string): string[] {
+  return text
+    .split(';')
+    .map((rule) => rule.trim())
+    .filter((rule) => rule && !/^(PH|SH)(\s*,\s*(PH|SH))*\s+(off|closed)$/i.test(rule))
 }
 
 function stripComments(s: string): string {
@@ -227,9 +272,4 @@ function parseDays(spec: string): Set<number> {
     }
   }
   return out
-}
-
-function inRange(mins: number, start: number, end: number): boolean {
-  if (end <= 24 * 60) return mins >= start && mins < end
-  return mins >= start || mins < end - 24 * 60
 }

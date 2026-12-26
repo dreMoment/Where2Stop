@@ -18,6 +18,7 @@ import {
 import {
   GPS_ON_TRACK_M,
   OFF_ROUTE_M,
+  closedOnArrival,
   comingUp,
   dryStretch,
   dryText,
@@ -25,6 +26,7 @@ import {
   nextAheadN,
   nextFood,
   reachKm,
+  stateOnArrival,
   visibleStops,
 } from '../reach'
 import type { Stage, Stop, Variant } from '../types'
@@ -235,8 +237,7 @@ export function RideScreen({
             ? { label: 'SIMULATED GPS', className: 'border-black bg-white text-black' }
             : { label: 'GPS LIVE', className: 'border-[#166534] bg-[#dcfce7] text-[#14532d]' }
 
-  const isClosed = (stop: Stop) =>
-    stop.type === 'grocery' && openingState(stop.openingHours, now).status === 'closed'
+  const isClosed = (stop: Stop) => closedOnArrival(stop, fromKm, now)
   /** Already shown above the "After that" list. */
   const heroIds = new Set<string | undefined>(
     [waterHero?.osmId, groceryHero?.osmId, groceryBackup?.osmId].filter(Boolean),
@@ -244,13 +245,13 @@ export function RideScreen({
   const later = comingUp(variant.stops, fromKm, now, heroIds)
   const groceryHeroUnknown =
     groceryHero != null && groceryHero.type === 'grocery' &&
-    openingState(groceryHero.openingHours, now).status === 'unknown'
+    stateOnArrival(groceryHero, fromKm, now).status === 'unknown'
   const confirmedOpen = groceryHeroUnknown
     ? nextAheadN(variant.stops, 'grocery', fromKm, variant.stops.length).find(
         (stop) =>
           !isBackup(stop) &&
           reachKm(stop, fromKm) > reachKm(groceryHero!, fromKm) &&
-          openingState(stop.openingHours, now).status === 'open',
+          stateOnArrival(stop, fromKm, now).status === 'open',
       )
     : undefined
   const firstId =
@@ -462,7 +463,7 @@ export function RideScreen({
               onClick={() => setSelectedStop(confirmedOpen)}
               className="-mt-1 min-h-11 cursor-pointer border-0 bg-transparent p-0 text-left text-base font-bold"
             >
-              Hours unknown there · next confirmed open:{' '}
+              Hours unknown there · next one open when you arrive:{' '}
               <span className="font-black underline underline-offset-4">
                 {confirmedOpen.name} ({formatDist(reachKm(confirmedOpen, fromKm))})
               </span>
@@ -516,7 +517,12 @@ export function RideScreen({
                       </span>
                     )}
                   </span>
-                  {stop.type === 'grocery' && <HoursBadge hours={openingState(stop.openingHours, now)} />}
+                  {stop.type === 'grocery' && (
+                    <HoursBadge
+                      hours={openingState(stop.openingHours, now)}
+                      closedThen={isClosed(stop)}
+                    />
+                  )}
                   <span aria-hidden className="text-lg font-black">
                     →
                   </span>
@@ -628,8 +634,19 @@ export function RideScreen({
 }
 
 /** Open or closed at a glance, with the time left on its own line. */
-function HoursBadge({ hours }: { hours: OpenState }) {
+function HoursBadge({ hours, closedThen }: { hours: OpenState; closedThen: boolean }) {
   if (hours.status === 'unknown') return null
+  if (closedThen !== (hours.status === 'closed')) {
+    return (
+      <span
+        className={`shrink-0 whitespace-nowrap border-2 border-black px-1.5 py-0.5 text-center text-xs font-black uppercase leading-tight ${
+          closedThen ? 'bg-black text-white' : 'bg-white text-black'
+        }`}
+      >
+        {closedThen ? 'Closed' : 'Open'} <span className="block">on arrival</span>
+      </span>
+    )
+  }
   const closed = hours.status === 'closed'
   const wait = closed ? hours.opensIn : hours.closesIn
   return (

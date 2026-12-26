@@ -53,7 +53,7 @@ The stop search is built for Switzerland. Routes abroad may show no stops.
 
 Stops are at most 3 km from the route. Each stop shows how far along the route it is and an arrow pointing to it. Up means straight ahead on the route. With GPS on, the arrow points from where you are.
 
-When OpenStreetMap has a shop's opening hours, the app shows how long until it closes or opens. Shops that are closed right now are greyed out. Shops that are definitely closed for the rest of the day are hidden. Fountains are always shown as open.
+When OpenStreetMap has a shop's opening hours, the app shows how long until it closes or opens. In ride mode it works out when you will get there, at 20 km/h: shops that will be closed by then are greyed out and never suggested as the next stop, unless nothing else is left. Shops that are definitely closed for the rest of that day are hidden from the short list. Public holidays are not taken into account. Fountains are always shown as open.
 
 The stop search uses free public OpenStreetMap servers. If they're busy, your GPX stays saved and you can try again later.
 
@@ -80,7 +80,9 @@ On the ride, load the course on the Edge as usual. Garmin does not share a cours
 
 "Unconfirmed" means OpenStreetMap does not say the water is drinkable. The arrow shows on which side of the route a stop is.
 
-The field does not know opening hours, and keeps at most 120 stops of each type, preferring short detours.
+Shops that will be closed when you get there are skipped. If all of them will be, the bar turns grey and says "CLOSED". The arrival time comes from your average speed, or 20 km/h for the first 3 km. Shops with unknown hours still show, with "HOURS UNKNOWN" in the bar ("HOURS?" on narrow fields), and public holidays are not taken into account.
+
+The field keeps at most 120 stops of each type, preferring short detours.
 
 ### Build the field
 
