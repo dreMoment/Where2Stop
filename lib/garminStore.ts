@@ -5,18 +5,15 @@ import { GARMIN_KEEP_DAYS } from '../shared/garmin.js'
 
 /** Small private files, grouped in folders and deleted after GARMIN_KEEP_DAYS. */
 export type FileStore = {
-  /** 'cached' may be a minute behind a file that was overwritten. */
-  read(folder: string, name: string, freshness: 'latest' | 'cached'): Promise<string | null>
+  read(folder: string, name: string): Promise<string | null>
   write(folder: string, name: string, text: string): Promise<void>
   remove(folder: string, names: string[]): Promise<void>
 }
 
 const blobStore: FileStore = {
-  async read(folder, name, freshness) {
-    const found = await get(`${folder}/${name}`, {
-      access: 'private',
-      useCache: freshness === 'cached',
-    })
+  async read(folder, name) {
+    // Vercel's cache can keep saying "not found" for a route that was removed and sent again.
+    const found = await get(`${folder}/${name}`, { access: 'private', useCache: false })
     return found?.stream ? new Response(found.stream).text() : null
   },
   async write(folder, name, text) {
